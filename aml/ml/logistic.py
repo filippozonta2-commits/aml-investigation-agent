@@ -86,13 +86,22 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="Completed ml-full directory")
     parser.add_argument("--sets", choices=list(SETS), nargs="+", default=list(SETS))
+    parser.add_argument("--low-memory", action="store_true",
+                        help="Use one local worker, 2 GiB driver heap and small Parquet batches")
     args = parser.parse_args()
     os.environ.setdefault("SPARK_LOCAL_IP", "127.0.0.1")
     root = ROOT / "artifacts"
     root.mkdir(exist_ok=True)
     out = Path(mkdtemp(prefix="lr-", dir=root))
     print("Models and reports:", out, flush=True)
-    spark = (SparkSession.builder.master("local[2]").appName("AML logistic baselines")
+    builder = SparkSession.builder.master("local[1]" if args.low_memory else "local[2]")
+    if args.low_memory:
+        # Set the heap before starting the JVM. Limit concurrent row group reads.
+        builder = (builder.config("spark.driver.memory", "2g")
+                   .config("spark.sql.parquet.columnarReaderBatchSize", "512")
+                   .config("spark.sql.inMemoryColumnarStorage.batchSize", "1000")
+                   .config("spark.memory.fraction", "0.45"))
+    spark = (builder.appName("AML logistic baselines")
              .config("spark.sql.session.timeZone", "UTC")
              .config("spark.sql.shuffle.partitions", "16")
              .config("spark.sql.files.maxPartitionBytes", "16m").getOrCreate())
