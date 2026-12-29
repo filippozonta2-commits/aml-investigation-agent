@@ -1,0 +1,10 @@
+{
+  "version":"research-v2.0",
+  "velocity":15, "repeat_count":3, "repeat_hours":24,
+  "country_score":6, "amount_percentile":0.99, "fan_count":10,
+  "flow_hours":24, "reverse_hours":48, "min_prior":5,
+  "tiers":{
+    "high":["AML002","AML007","AML008","AML011","AML012"],
+    "medium":["AML001","AML003","AML004","AML005","AML006","AML009","AML010"]
+  }
+}
