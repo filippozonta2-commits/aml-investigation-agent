@@ -41,3 +41,7 @@ Existing samples remain usable. Skip completed steps. V2 refuses to overwrite an
 - [docs](docs/) covers the [pipeline](docs/PIPELINE.md), [V2 features](docs/FEATURES_V2.md), [V2 scenarios](docs/MONITOR_V2.md) and [ML datasets](docs/ML_DATA.md).
 
 Keep new processing modules inside the package, with tests and documentation alongside the existing suite and guides. Keep datasets, generated reports, model binaries and secrets out of version control.
+
+## Model experiments
+
+[Logistic regression](docs/LOGISTIC.md) compares A, B and C on June validation using the same prepared Parquet dataset.
