@@ -4,10 +4,10 @@ import json
 import os
 from pathlib import Path
 from pyspark.sql import SparkSession, functions as F
-from diagnose import latest
-from behavior import history
+from aml.diagnose import latest
+from aml.behavior import history
 
-CONFIG = Path(__file__).with_name("scenarios_v2.json")
+CONFIG = (Path(__file__).resolve().parents[1] / "config" / "scenarios_v2.json")
 C = F.col
 
 

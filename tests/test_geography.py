@@ -1,5 +1,5 @@
 from unittest import TestCase
-from geography import SparkSession, dimension, enrich
+from aml.geography import SparkSession, dimension, enrich
 
 
 class GeographyTest(TestCase):

@@ -1,5 +1,5 @@
 from unittest import TestCase
-from behavior import SparkSession, prepare, features
+from aml.behavior import SparkSession, prepare, features
 
 
 class BehaviorTest(TestCase):

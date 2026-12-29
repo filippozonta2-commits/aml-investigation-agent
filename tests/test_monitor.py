@@ -1,7 +1,7 @@
 import json
 from datetime import datetime, timedelta
 from unittest import TestCase
-from monitor import DEFAULT, SparkSession, screen
+from aml.monitor import DEFAULT, SparkSession, screen
 
 
 class MonitoringTest(TestCase):

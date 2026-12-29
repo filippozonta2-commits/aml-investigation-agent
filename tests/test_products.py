@@ -2,7 +2,7 @@ import csv
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from products import index_csv
+from aml.products import index_csv
 
 
 class ProductIds(TestCase):

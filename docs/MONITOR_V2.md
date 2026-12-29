@@ -1,6 +1,6 @@
 # Research rule engine V2
 
-Run `python monitor_v2.py` after features_v2.py on the most recent completed sample or supply the path of a run containing V1 monitoring, Gold V2 and transaction labels. Use --config for alternate settings. The monitoring_v2 folder must be new. Decisions contain nullable flags, hits and priority. Alerts include every hit transaction once. The output includes the settings and metrics.csv. Join decisions to Gold V2 on transaction_id to inspect the underlying features.
+Run `python -m aml.monitor_v2` after features_v2.py on the most recent completed sample or supply the path of a run containing V1 monitoring, Gold V2 and transaction labels. Use --config for alternate settings. The monitoring_v2 folder must be new. Decisions contain nullable flags, hits and priority. Alerts include every hit transaction once. The output includes the settings and metrics.csv. Join decisions to Gold V2 on transaction_id to inspect the underlying features.
 
 | Code | Default condition |
 |---|---|

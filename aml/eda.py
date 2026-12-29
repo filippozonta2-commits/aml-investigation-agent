@@ -1,4 +1,4 @@
-"""Full SAML-D exploration. Run python eda.py from the checkout."""
+"""Full SAML-D exploration. Run python -m aml.eda from the checkout."""
 import argparse
 import csv
 import os
@@ -10,9 +10,9 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 from pyspark import StorageLevel
 from pyspark.sql import SparkSession, Window, functions as F
-from geography import key
+from aml.geography import key
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 COLUMNS = ("Date Time Sender_account Receiver_account Payment_type Amount "
            "Payment_currency Received_currency Sender_bank_location "
            "Receiver_bank_location Is_laundering Laundering_type").split()

@@ -3,8 +3,8 @@ import argparse
 import os
 from pathlib import Path
 from pyspark.sql import SparkSession, Window, functions as F
-from diagnose import latest
-from geography import key
+from aml.diagnose import latest
+from aml.geography import key
 
 S, R = "Sender_account", "Receiver_account"
 C = F.col

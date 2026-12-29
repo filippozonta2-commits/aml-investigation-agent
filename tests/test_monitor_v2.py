@@ -1,7 +1,7 @@
 import json
 from datetime import datetime
 from unittest import TestCase
-from monitor_v2 import CONFIG, SparkSession, screen
+from aml.monitor_v2 import CONFIG, SparkSession, screen
 
 
 class RuleTest(TestCase):

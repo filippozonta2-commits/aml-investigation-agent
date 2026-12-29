@@ -16,7 +16,7 @@ def normalize(value):
 
 def mapping():
     lookup = {}
-    for code, names in json.loads(Path(__file__).with_name("dim_product.json").read_text()).items():
+    for code, names in json.loads((Path(__file__).resolve().parents[1] / "config" / "dim_product.json").read_text()).items():
         if not re.fullmatch("[A-Z]{2}", code) or code == "UN":
             raise ValueError(code)
         for name in names:

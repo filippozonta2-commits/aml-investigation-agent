@@ -1,4 +1,4 @@
-"""Measure first-pair interactions on train and validation. Run python interactions.py."""
+"""Measure first-pair interactions on train and validation. Run python -m aml.interactions."""
 import argparse
 import csv
 import os
@@ -9,8 +9,8 @@ from zipfile import ZipFile, ZIP_DEFLATED
 from pyspark import StorageLevel
 from pyspark.sql import SparkSession, Window, functions as F
 
-from eda import ROOT, load_data
-from geography import dimension
+from aml.eda import ROOT, load_data
+from aml.geography import dimension
 
 START, TRAIN, VALID, END = "2022-10-01", "2022-11-01", "2023-06-01", "2023-07-01"
 NAMES = ["first_pair", "new_product", "cross_border", "high_amount", "new_receiver",

@@ -6,12 +6,12 @@ import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 from pyspark.sql import SparkSession, functions as F
-import behavior
-import features_v2
-import geography
-import monitor
-import monitor_v2
-from diagnose import latest
+from aml import behavior
+from aml import features_v2
+from aml import geography
+from aml import monitor
+from aml import monitor_v2
+from aml.diagnose import latest
 
 ROOT = Path(__file__).resolve().parent
 ID = "transaction_id"

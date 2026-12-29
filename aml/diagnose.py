@@ -6,7 +6,7 @@ from pyspark.sql import SparkSession, functions as F
 
 
 def latest():
-    root = Path(__file__).resolve().parent / "data"
+    root = Path(__file__).resolve().parents[1] / "data"
     runs = [p for p in root.glob("sample-*/run") if (p / "monitoring/summary/_SUCCESS").exists()]
     if not runs:
         raise SystemExit("No completed local sample found. Supply the run directory.")

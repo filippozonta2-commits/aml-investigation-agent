@@ -24,9 +24,9 @@ def main():
         sys.exit("Sample safety check: free at least 2 GiB on the project disk.")
     os.environ.setdefault("SPARK_LOCAL_IP", "127.0.0.1")
     os.environ["PYSPARK_PYTHON"] = sys.executable
-    import geography
-    import behavior
-    import monitor
+    from aml import geography
+    from aml import behavior
+    from aml import monitor
     from pyspark.sql import SparkSession
 
     start = monotonic()

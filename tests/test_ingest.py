@@ -1,7 +1,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from ingest import SparkSession, ingest
+from aml.ingest import SparkSession, ingest
 
 
 class BatchTest(TestCase):

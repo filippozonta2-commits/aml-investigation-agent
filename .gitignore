@@ -6,3 +6,12 @@ __pycache__/
 *.parquet
 .DS_Store
 Data/
+
+# Local analysis and model outputs
+.ipynb_checkpoints/
+.pytest_cache/
+mlruns/
+artifacts/
+*.joblib
+*.pkl
+*.ubj

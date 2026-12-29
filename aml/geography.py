@@ -2,8 +2,8 @@
 import argparse
 from pathlib import Path
 from pyspark.sql import SparkSession, functions as F
-from ingest import ingest
-from products import LABELS
+from aml.ingest import ingest
+from aml.products import LABELS
 
 
 ALIASES = {

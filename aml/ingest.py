@@ -2,7 +2,7 @@
 import sys
 from tempfile import TemporaryDirectory
 from pathlib import Path
-from products import index_csv, LABELS, META
+from aml.products import index_csv, LABELS, META
 from pyspark.sql import Window
 from pyspark.sql import SparkSession, functions as F
 

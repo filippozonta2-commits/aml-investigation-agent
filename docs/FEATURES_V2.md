@@ -1,6 +1,6 @@
 # Point-in-time Gold V2
 
-Run `python features_v2.py` from the repository with the existing virtual environment active. It selects the most recently completed local sample. To select a specific run use `python features_v2.py data/run01`. Supply a run with gold/features. The job creates gold_v2/features and gold_v2/audit alongside Gold and refuses to overwrite existing V2 results. Run tests with `python -m unittest test_features_v2`.
+Run `python -m aml.features_v2` from the repository with the existing virtual environment active. It selects the most recently completed local sample. To select a specific run use `python -m aml.features_v2 data/run01`. Supply a run with gold/features. The job creates gold_v2/features and gold_v2/audit alongside Gold and refuses to overwrite existing V2 results. Run tests with `python -m unittest tests.test_features_v2`.
 
 The output retains V1 inputs and adds 20 columns. Use transaction_id to join labels only for offline evaluation. Do not train on raw IDs, source metadata, hashes or the undated country annotations. A sample run is a technical check, not a performance estimate.
 

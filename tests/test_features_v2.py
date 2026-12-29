@@ -1,6 +1,6 @@
 from datetime import datetime
 from unittest import TestCase
-from features_v2 import SparkSession, build
+from aml.features_v2 import SparkSession, build
 
 
 class PointInTimeTest(TestCase):

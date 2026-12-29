@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from pyspark.sql import SparkSession, Window, functions as F
 
-DEFAULT = Path(__file__).with_name("scenarios.json")
+DEFAULT = (Path(__file__).resolve().parents[1] / "config" / "scenarios.json")
 
 
 def screen(data, config):
