@@ -1,6 +1,6 @@
 # AML Investigation Agent
 
-Local research project using synthetic SAML-D transactions. The first milestone covers CSV ingestion and row-count reconciliation. Alert rules, time-aware features and investigation tools are planned.
+Local research project using synthetic SAML-D transactions. The first milestone covers CSV ingestion and row-count reconciliation. Time-aware account and product features are available. Alert rules and investigation tools are planned.
 
 ## Run locally
 
@@ -25,7 +25,7 @@ The job flags blank account IDs, dates or times and invalid or nonpositive amoun
 Place SAML-D.csv and country_risk.csv together in Data/. Run from the repository root with a fresh output path.
 
 ```sh
-SPARK_LOCAL_IP=127.0.0.1 python geography.py Data data/run01
+SPARK_LOCAL_IP=127.0.0.1 python geography.py Data data/run01 --batch-id 1
 ```
 
 On case-insensitive filesystems Data and data may refer to the same directory. The pipeline reads only the two named CSVs. Keep each output directory outside the input CSV glob used by ingest.py.
@@ -58,3 +58,15 @@ Dates use yyyy-MM-dd and times use HH:mm:ss, treated as UTC. Rows flagged in Bro
 | Sender and payment currency | 30d | Count, mean, sample standard deviation and z-score of current amount |
 
 The z-score stays null until five prior observations and positive dispersion. Five is a provisional minimum. An unseen pair may simply reflect limited available history. These features describe behavior and do not establish suspicious activity.
+
+## Product IDs and replay
+
+Regenerate Bronze and Silver before running the new feature job. Use a new output folder. For local CSVs the indexer streams records in sorted file order and writes a temporary indexed CSV before Spark reads it. Allow extra disk space for that file. UTF-8 single-line CSV records with consistent headers are required.
+
+Example ID CC0000070000000001 identifies credit card occurrence 1 in batch 7. The prefix comes from dim_product.json. The next six digits identify the batch and the final ten are a per-product sequence starting at one. Assign a distinct batch number to each new immutable input batch. Zero is reserved by convention for a standalone snapshot. The job checks uniqueness within a batch only. To reproduce IDs keep the same batch number, file ordering, row ordering and mapping. Do not merge reruns of the same batch.
+
+Inspect product_counts/ for the observed payment types and counts. The eight configured codes are provisional. Unknown or missing values get UN and are routed to review. Check the mapping before freezing a batch.
+
+Bronze records the source basename, one-based data record number, ingestion time, batch ID and SHA-256 of the raw business fields excluding labels. Matching hashes within a batch flag all potential duplicates without removing them. This batch-wide flag is excluded from Gold. Silver retains the transaction ID and omits both labels. transaction_labels/ stores those labels keyed by ID for offline evaluation. Keep IDs, hashes and ingestion metadata out of training.
+
+Gold retains account-wide behavior across products. It adds the prior 24-hour distinct product count, product count and product amount sum, plus 30-day product usage share, first-use-in-window flag, mean and z-score. Amount statistics use the same sender, product and payment currency. Usage share is null without sender history. First use means no prior use in the observed window.

@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 from pyspark.sql import SparkSession, functions as F
 from ingest import ingest
+from products import LABELS
 
 
 def key(column):
@@ -46,14 +47,18 @@ def enrich(tx, dim):
                         F.col("sender_country_code") != F.col("receiver_country_code")))
 
 
-def run(spark, folder, output):
+def run(spark, folder, output, batch_id=0):
     output.mkdir(parents=True, exist_ok=False)
     dim = dimension(spark.read.csv(str(folder / "country_risk.csv"),
                                    header=True, mode="FAILFAST"))
     bronze = str(output / "bronze")
-    stats = ingest(spark, str(folder / "SAML-D.csv"), bronze)
+    stats = ingest(spark, str(folder / "SAML-D.csv"), bronze, batch_id)
+    raw = spark.read.parquet(bronze)
+    raw.select("transaction_id", *LABELS).write.parquet(str(output / "transaction_labels"))
+    raw.groupBy("Payment_type", "product_code").count().orderBy(
+        "product_code").coalesce(1).write.csv(str(output / "product_counts"), header=True)
     silver = str(output / "silver")
-    enrich(spark.read.parquet(bronze), dim).write.parquet(silver)
+    enrich(raw.drop(*LABELS), dim).write.parquet(silver)
     saved = spark.read.parquet(silver)
     stats["silver_rows"] = saved.count()
     if stats["silver_rows"] != stats["source_rows"]:
@@ -72,9 +77,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--batch-id", type=int, default=0)
     args = parser.parse_args()
     session = SparkSession.builder.master("local[2]").appName("AML geography").getOrCreate()
     try:
-        run(session, args.folder.resolve(), args.output.resolve())
+        run(session, args.folder.resolve(), args.output.resolve(), args.batch_id)
     finally:
         session.stop()

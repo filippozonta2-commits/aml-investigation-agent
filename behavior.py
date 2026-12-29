@@ -10,7 +10,7 @@ def prepare(df):
     timestamp = F.try_to_timestamp(
         F.concat(F.trim("Date"), F.lit(" "), F.trim("Time")),
         F.lit("yyyy-MM-dd HH:mm:ss"))
-    parsed = (df.drop("Is_laundering", "Laundering_type")
+    parsed = (df.drop("Is_laundering", "Laundering_type", "is_potential_duplicate")
               .withColumn("event_time", timestamp)
               .withColumn("amount_value", F.expr("try_cast(Amount as decimal(24,8))"))
               .withColumn("payment_ccy", F.upper(F.trim("Payment_currency"))))
@@ -31,6 +31,9 @@ def features(valid):
     pair = history(30 * DAY, sender, receiver)
     money = (sender, "payment_ccy")
     month = history(30 * DAY, *money)
+    product = (sender, "product_code")
+    by_product = history(30 * DAY, *product)
+    by_currency = history(30 * DAY, *product, "payment_ccy")
     amt = F.col("amount_value").cast("double")
     base = valid.withColumn("_epoch", F.col("event_time").cast("long"))
     return (base
@@ -49,7 +52,21 @@ def features(valid):
             .withColumn("amount_zscore_30d", F.when(
                 (F.col("amount_n_30d") >= 5) & (F.col("amount_std_30d") > 0),
                 (amt - F.col("amount_mean_30d")) / F.col("amount_std_30d")))
-            .drop("_epoch", "eligible"))
+            .withColumn("distinct_products_24h", F.size(F.collect_set("product_code").over(day)))
+            .withColumn("product_sent_count_24h", F.count("*").over(history(DAY, *product)))
+            .withColumn("product_sent_amount_24h", F.coalesce(F.sum("amount_value").over(
+                history(DAY, *product, "payment_ccy")), F.lit(0)))
+            .withColumn("_total", F.count("*").over(history(30 * DAY, sender)))
+            .withColumn("_uses", F.count("*").over(by_product))
+            .withColumn("product_usage_ratio_30d", F.when(F.col("_total") > 0,
+                                                         F.col("_uses") / F.col("_total")))
+            .withColumn("new_product_flag_30d", F.col("_uses") == 0)
+            .withColumn("product_amount_mean_30d", F.avg(amt).over(by_currency))
+            .withColumn("_sd", F.stddev_samp(amt).over(by_currency))
+            .withColumn("product_amount_zscore_30d", F.when(
+                (F.count("*").over(by_currency) >= 5) & (F.col("_sd") > 0),
+                (amt - F.col("product_amount_mean_30d")) / F.col("_sd")))
+            .drop("_epoch", "eligible", "_sd", "_total", "_uses"))
 
 
 def run(spark, folder):

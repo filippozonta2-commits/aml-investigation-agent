@@ -16,7 +16,7 @@ class BehaviorTest(TestCase):
                  ("A", "B", "USD", "bad", "7")]
         raw = spark.createDataFrame(rows, "Sender_account string, Receiver_account string, "
                                     "Payment_currency string, Time string, Amount string")
-        data = prepare(raw.selectExpr("*", "'2023-01-02' as Date", "false as needs_review",
+        data = prepare(raw.selectExpr("*", "if(Amount='999','CC','BT') as product_code", "'2023-01-02' as Date", "false as needs_review",
                                       "1 as Is_laundering", "'test' as Laundering_type"))
         self.assertEqual(data.where("NOT eligible").count(), 1)
         result = features(data.where("eligible"))
@@ -27,6 +27,10 @@ class BehaviorTest(TestCase):
         self.assertEqual((r.sent_count_1h, r.sent_count_24h, r.distinct_receivers_24h), (2, 6, 2))
         self.assertEqual((r.received_count_24h, r.distinct_senders_24h), (6, 2))
         self.assertEqual((r.pair_count_30d, r.amount_n_30d, r.sent_amount_24h), (5, 5, 15))
+        self.assertEqual((r.distinct_products_24h, r.product_sent_count_24h), (2, 5))
+        self.assertEqual(r.product_sent_amount_24h, 15)
+        self.assertAlmostEqual(r.product_usage_ratio_30d, 5/6)
+        self.assertAlmostEqual(r.product_amount_zscore_30d, 6 / 2.5**0.5)
         self.assertAlmostEqual(r.amount_zscore_30d, 6 / 2.5**0.5)
         self.assertTrue(next(x for x in out if x.Amount == "888").unseen_pair_30d)
         self.assertIsNone(next(x for x in out if x.Amount == "999").amount_zscore_30d)

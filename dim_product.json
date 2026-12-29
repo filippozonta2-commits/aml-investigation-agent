@@ -1,0 +1,10 @@
+{
+  "AC": ["ACH", "ACH Transfer"],
+  "BT": ["Bank Transfer"],
+  "CB": ["Cross-border", "Cross Border"],
+  "CC": ["Credit Card"],
+  "CD": ["Cash Deposit"],
+  "CQ": ["Cheque", "Check"],
+  "CW": ["Cash Withdrawal"],
+  "DC": ["Debit Card"]
+}
