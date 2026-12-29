@@ -6,8 +6,20 @@ from ingest import ingest
 from products import LABELS
 
 
+ALIASES = {
+    "uk": "united kingdom", "gb": "united kingdom", "gbr": "united kingdom",
+    "uae": "united arab emirates", "ae": "united arab emirates",
+    "usa": "united states", "us": "united states",
+    "russia": "russian federation", "syria": "syrian arab republic",
+    "vietnam": "viet nam", "united states of america": "united states",
+}
+
+
 def key(column):
-    return F.lower(F.regexp_replace(F.trim(column), r"\s+", " "))
+    name = F.trim(F.lower(F.regexp_replace(column, r"[\s_]+", " ")))
+    name = F.regexp_replace(name, r"\.", "")
+    aliases = F.create_map(*[F.lit(v) for pair in ALIASES.items() for v in pair])
+    return F.coalesce(aliases[name], name)
 
 
 def dimension(raw):

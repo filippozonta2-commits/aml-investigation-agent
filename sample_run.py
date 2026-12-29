@@ -52,10 +52,27 @@ def main():
             behavior.run(spark, out)
             print("3/3 Monitoring", flush=True)
             monitor.run(spark, out, json.loads(monitor.DEFAULT.read_text()))
-            for report in ("product_counts", "monitoring/summary"):
+            for report in ("sender_unmatched", "receiver_unmatched", "product_counts", "monitoring/summary"):
                 for part in sorted((out / report).glob("part-*.csv")):
                     print(part.read_text().strip())
-            alerts = spark.read.parquet(str(out / "monitoring/alerts")).count()
+            from pyspark.sql import functions as F
+            decisions = spark.read.parquet(str(out / "monitoring/decisions"))
+            labels = spark.read.parquet(str(out / "transaction_labels"))
+            evaluation = decisions.join(labels, "transaction_id", "left").selectExpr(
+                "exists(checks, x -> x.status = 'hit') as alerted",
+                "try_cast(Is_laundering as int) as label")
+            counts = evaluation.agg(
+                F.count("*"), F.count_if("alerted"), F.count_if(F.col("label") == 1),
+                F.count_if(F.col("alerted") & (F.col("label") == 1)),
+                F.count_if(F.col("label").isin(0, 1))).first()
+            total, alerts, positives, tp, labeled = counts
+            if labeled == total:
+                precision = f"{tp / alerts:.2%}" if alerts else "undefined"
+                recall = f"{tp / positives:.2%}" if positives else "undefined"
+                print(f"Screened={total} positives={positives} TP={tp} FP={alerts-tp} "
+                      f"FN={positives-tp} precision={precision} recall={recall}")
+            else:
+                print(f"Metrics skipped: {total-labeled} invalid labels")
             print(f"Sample completed: {alerts} alerts in {monotonic()-start:.1f}s")
         finally:
             spark.stop()
