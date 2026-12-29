@@ -36,3 +36,25 @@ On case-insensitive filesystems Data and data may refer to the same directory. T
 - sender_unmatched/ and receiver_unmatched/ contain CSV counts by original location. Inspect these before adding any aliases.
 
 Risk difference is receiver minus sender. Maximum risk requires both scores. Cross-border status remains null for unmatched locations. A blank ML/TF score stays null. Treat the country table as an undated research snapshot. Its sanction descriptions are mixed historical annotations. Verify effective dates before training or backtesting. Exclude labels from all agent and model inputs.
+
+## Behavioral features
+
+Run after geography.py, once per fresh Silver snapshot. Include the full history needed for the lookback in that snapshot. Separate runs do not share state.
+
+```sh
+SPARK_LOCAL_IP=127.0.0.1 python behavior.py data/run01
+```
+
+The job reads Silver and writes gold/features and gold/review as Parquet, then reconciles their combined row count to Silver in gold/audit. Both outputs omit Is_laundering and Laundering_type. Gold includes original transaction metadata for investigation. Select model inputs explicitly and validate the geographic snapshot date before modeling.
+
+Dates use yyyy-MM-dd and times use HH:mm:ss, treated as UTC. Rows flagged in Bronze or missing a usable timestamp, positive amount or payment currency go to review and do not contribute to history. Windows include the lower boundary and exclude the entire current second.
+
+| Scope | History | Measures |
+| --- | --- | --- |
+| Sender | 1h and 24h | Outgoing counts, distinct receivers over 24h |
+| Receiver | 24h | Incoming count and distinct senders |
+| Directed sender and receiver pair | 30d | Count and unseen flag |
+| Sender and payment currency | 24h | Total amount sent |
+| Sender and payment currency | 30d | Count, mean, sample standard deviation and z-score of current amount |
+
+The z-score stays null until five prior observations and positive dispersion. Five is a provisional minimum. An unseen pair may simply reflect limited available history. These features describe behavior and do not establish suspicious activity.
