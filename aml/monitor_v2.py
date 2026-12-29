@@ -11,7 +11,7 @@ CONFIG = (Path(__file__).resolve().parents[1] / "config" / "scenarios_v2.json")
 C = F.col
 
 
-def screen(df, cfg):
+def with_flow_history(df, cfg):
     s, r = "Sender_account", "Receiver_account"
     # Incoming transfers and outgoing transactions share an account timeline.
     base = df.withColumn("_epoch", C("event_time").cast("long"))
@@ -32,6 +32,13 @@ def screen(df, cfg):
     d = (base.withColumn("same_amount_count", F.count("*").over(same) + 1)
          .withColumn("prior_deposit", F.coalesce(F.max((C("product_code") == "CD").cast("int"))
                      .over(sent), F.lit(0))).join(events, "transaction_id"))
+    return d
+
+
+def screen(df, cfg):
+    s, r = "Sender_account", "Receiver_account"
+    transfer = ~C("product_code").isin("CD", "CW")
+    d = with_flow_history(df, cfg)
     pair = C("first_pair_ever")
     mature = C("sender_count_lifetime") >= cfg["min_prior"]
     large = C("amount_percentile") >= cfg["amount_percentile"]
