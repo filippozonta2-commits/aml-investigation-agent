@@ -1,6 +1,6 @@
 # AML Investigation Agent
 
-Local research project using synthetic SAML-D transactions. The first milestone covers CSV ingestion and row-count reconciliation. Time-aware account and product features are available. Alert rules and investigation tools are planned.
+Local research project using synthetic SAML-D transactions. The first milestone covers CSV ingestion and row-count reconciliation. Time-aware account and product features are available. Six configurable screening scenarios are available. Investigation tools are planned.
 
 ## Run locally
 
@@ -70,3 +70,26 @@ Inspect product_counts/ for the observed payment types and counts. The eight con
 Bronze records the source basename, one-based data record number, ingestion time, batch ID and SHA-256 of the raw business fields excluding labels. Matching hashes within a batch flag all potential duplicates without removing them. This batch-wide flag is excluded from Gold. Silver retains the transaction ID and omits both labels. transaction_labels/ stores those labels keyed by ID for offline evaluation. Keep IDs, hashes and ingestion metadata out of training.
 
 Gold retains account-wide behavior across products. It adds the prior 24-hour distinct product count, product count and product amount sum, plus 30-day product usage share, first-use-in-window flag, mean and z-score. Amount statistics use the same sender, product and payment currency. Usage share is null without sender history. First use means no prior use in the observed window.
+
+## Transaction monitoring
+
+After the Gold job run
+
+```sh
+SPARK_LOCAL_IP=127.0.0.1 python monitor.py data/run01
+```
+
+Use --config to supply an alternate scenarios.json. Change the version when tuning. Each run needs a fresh monitoring/ destination. The supplied values are synthetic research settings. They have no regulatory significance and have not been calibrated on SAML-D.
+
+| Code | Observed statistic compared with the inclusive threshold |
+| --- | --- |
+| AML001 | Sender count across configured products including current transaction |
+| AML002 | Count in the configured currency band for the same sender and product, including current. Zero when the current amount is outside the half-open band |
+| AML003 | Larger country score, requiring both scores. No time window |
+| AML004 | Current amount z-score against prior sender activity in the same product and currency. Requires minimum history and positive sample variance |
+| AML005 | Distinct senders to this receiver, including the current sender |
+| AML006 | Distinct receivers from this sender, including the current receiver |
+
+Historical windows include the lower boundary and exclude all same-second peers. Product scope uses ALL or a list of mapped codes. All rules evaluate eligible Gold transactions without labels. Review rows remain outside the screened population.
+
+monitoring/ contains a configuration snapshot, decisions for every screened transaction, alerts with nested evidence, rule_hits with one row per triggered scenario, and a summary CSV by scenario and status. A check can be hit, clear, excluded by product, or missing because of unavailable data, unsupported currency or insufficient history. Review coverage before interpreting alert rates. Join labels by transaction_id only for offline validation.

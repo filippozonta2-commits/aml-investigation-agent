@@ -1,0 +1,11 @@
+{
+  "version": "demo-v1",
+  "rules": {
+    "AML001": {"name":"High velocity","products":["ALL"],"hours":1,"threshold":15,"severity":"medium"},
+    "AML002": {"name":"Potential structuring","products":["CD","CW"],"hours":24,"threshold":3,"severity":"high","bands":{"USD":[9000,10000],"UK POUNDS":[9000,10000]}},
+    "AML003": {"name":"Elevated country risk","products":["ALL"],"threshold":7.5,"severity":"medium"},
+    "AML004": {"name":"Unusual amount","products":["ALL"],"hours":720,"threshold":3,"severity":"medium","minimum_history":5},
+    "AML005": {"name":"Fan-in","products":["ALL"],"hours":24,"threshold":10,"severity":"high"},
+    "AML006": {"name":"Fan-out","products":["ALL"],"hours":24,"threshold":10,"severity":"high"}
+  }
+}
