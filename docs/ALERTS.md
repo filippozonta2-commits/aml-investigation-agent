@@ -57,3 +57,16 @@ Replace sample identifiers with your own. Each run creates a private investigati
 This deterministic assistant uses the frozen model explanations and a checklist per V2 hit. It requires no LLM or network access. It summarizes selected alerts only, separates currencies and flags repeated identifiers within each role. It cannot establish account ownership, trace funds outside the selection or decide a case. Verify each finding before adding a human review note.
 
 For a first preview when the alerts directory has not been created yet, run `python -m aml.agent.investigate "$Q" --prepare`. This runs the Spark alert builder once using frozen scores. Existing complete queues are reused. Incomplete directories are preserved for inspection.
+
+## Source-backed investigation
+
+```sh
+Q=artifacts/frozen-ml-full-pkd3t_le/alerts
+python -m aml.agent.investigate "$Q" --history ../Data/SAML-D.csv
+```
+
+Add --alert with a selected ID or --case with an existing case number. Use the original batch 1 CSV in its original order. The reader scans selected columns in chunks and checks every selected transaction against the frozen alert. This check cannot detect all changes elsewhere in the file. No labels are loaded.
+
+The private history.csv contains up to 90 days of prior records touching either endpoint, keyed by alert_id. One transaction can appear for multiple alerts. Same-second and later activity are excluded separately for each alert. The 7/90-day pair features count non-cash transfers between different accounts. The 30-day feature counts all directed pair records. The draft groups their signed SHAP contributions.
+
+The benchmark uses the sender's median over 90 days in the same product and payment currency. Check sample size before interpreting ratios. For transfers, the draft lists up to three recent inbound references within 24 hours matching the payment currency on receipt. This is a one-hop timing check. No funding attribution or automated disposition is made.

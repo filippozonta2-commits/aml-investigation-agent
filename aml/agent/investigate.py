@@ -65,7 +65,7 @@ def explain(folder, rows):
     return values
 
 
-def draft(title, rows, values):
+def draft(title, rows, values, context=None):
     lines = [title+" | Analyst draft",datetime.now(timezone.utc).isoformat(),
              f"Model {rows.model_version.iloc[0]}",
              f"{len(rows)} selected alerts, {rows.sender_account.nunique()} distinct sender IDs "
@@ -83,9 +83,16 @@ def draft(title, rows, values):
                       "Unavailable rules: "+(r.missing_scenarios or "none")])
         if r.triggered_scenarios:
             for code in r.triggered_scenarios.split("|"):
-                lines.append(f"{code} fired. {CHECKS[code]}")
+                check = CHECKS[code]
+                if code=="AML009":
+                    check = ("First observed pair on a cash deposit." if r.product_code=="CD" else
+                             "First observed pair, sender met the prior activity threshold and "
+                             "recipient was seen before. Verify the new payment relationship.")
+                lines.append(f"{code} fired. {check}")
         else:
             lines.append("No V2 hit. Check the model drivers against the original payment records.")
+        if context:
+            lines.extend(["Prior activity from the source CSV", *context[key]])
     lines.append("\nLinks among the selected alerts")
     links = []
     for field in ["sender_account","receiver_account"]:
@@ -93,7 +100,7 @@ def draft(title, rows, values):
             if len(group)>1:
                 links.append(f"Repeated {field} {account} in "+", ".join(group.index))
     lines.extend(links or ["No repeated IDs within the same role."])
-    lines.extend(["","Scope limited to selected alerts. Full account history and payment purpose remain unverified.",
+    lines.extend(["","Analysis anchored on selected alerts. Full account history and payment purpose remain unverified.",
                   "Contributions explain model output. Timing alone cannot establish a flow of funds.",
                   "Analyst review required. No disposition recorded."])
     return "\n".join(lines)+"\n"
@@ -123,14 +130,21 @@ def prepare_queue(folder, prepare=False):
     build(data)
 
 
-def run(folder, case=None, alert=None):
+def run(folder, case=None, alert=None, history=None):
     title,rows = select(folder,case,alert)
     values = explain(folder,rows)
-    report = draft(title,rows,values)
+    context = None
+    if history:
+        from aml.agent.evidence import collect
+        context,ledger = collect(history,rows,values)
+    report = draft(title,rows,values,context)
     out = Path(mkdtemp(prefix="investigation-",dir=folder))
     (out/"draft.txt").write_text(report,encoding="utf-8")
     rows.reset_index().apply(lambda c:c.map(safe)).to_csv(
         out/"evidence.csv",index=False,encoding="utf-8-sig",quoting=csv.QUOTE_ALL)
+    if context:
+        ledger.apply(lambda c:c.map(safe)).to_csv(out/"history.csv",index=False,
+                                                  encoding="utf-8-sig",quoting=csv.QUOTE_ALL)
     print(title,len(rows),"alerts")
     print("Draft and evidence",out)
     return out
@@ -143,6 +157,7 @@ if __name__ == "__main__":
     choice.add_argument("--case",type=int)
     choice.add_argument("--alert")
     parser.add_argument("--prepare",action="store_true",help="Build a missing queue from frozen scores")
+    parser.add_argument("--history",type=Path,help="Original batch 1 SAML-D.csv")
     args = parser.parse_args()
     try:
         prepare_queue(args.folder,args.prepare)
@@ -150,4 +165,4 @@ if __name__ == "__main__":
             parser.error("Initialize cases and open a case first")
     except (ValueError,FileNotFoundError) as exc:
         parser.error(str(exc))
-    run(args.folder,args.case,args.alert)
+    run(args.folder,args.case,args.alert,args.history)

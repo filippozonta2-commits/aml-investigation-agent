@@ -1,0 +1,115 @@
+"""Reconstruct selected SAML-D evidence using bounded CSV chunks."""
+from collections import Counter
+from decimal import Decimal
+from statistics import median
+
+import pandas as pd
+
+from aml.products import mapping, normalize
+
+SOURCE = ["Date","Time","Sender_account","Receiver_account","Payment_type",
+          "Payment_currency","Received_currency","Amount","Sender_bank_location","Receiver_bank_location"]
+
+
+def scan(path, rows, chunksize=100000):
+    accounts = set(rows.sender_account) | set(rows.receiver_account)
+    counts, lookup, parts = Counter(), mapping(), []
+    with pd.read_csv(path,usecols=SOURCE,dtype=str,keep_default_na=False,chunksize=chunksize) as chunks:
+        for chunk in chunks:
+            kinds = chunk.Payment_type
+            codes = kinds.map({k:lookup.get(normalize(k),"UN") for k in kinds.unique()})
+            keep = chunk.Sender_account.isin(accounts) | chunk.Receiver_account.isin(accounts)
+            if keep.any():
+                sub = chunk.loc[keep].copy()
+                sub["product_code"] = codes[keep]
+                seq = codes.groupby(codes).cumcount()[keep]+1
+                sub["transaction_id"] = [f"{c}000001{counts[c]+n:010d}"
+                                         for c,n in zip(codes[keep],seq)]
+                parts.append(sub)
+            counts.update(codes.value_counts().to_dict())
+    if not parts:
+        raise ValueError("No matching accounts in source")
+    data = pd.concat(parts,ignore_index=True)
+    data["event_time"] = pd.to_datetime(data.Date.str.strip()+" "+data.Time.str.strip(),
+                                        format="%Y-%m-%d %H:%M:%S")
+    data["payment_ccy"] = data.Payment_currency.str.strip().str.upper()
+    data["amount"] = data.Amount.map(Decimal)
+    return data.sort_values(["event_time","transaction_id"])
+
+
+def history(data, r):
+    match = data[data.transaction_id==r.transaction_id]
+    keys = ["event_time","Sender_account","Receiver_account","product_code","payment_ccy",
+            "amount","Received_currency","Sender_bank_location","Receiver_bank_location"]
+    expected = [r.event_time,r.sender_account,r.receiver_account,r.product_code,r.payment_ccy,
+                Decimal(str(r.amount_value)),r.received_currency,r.origin,r.destination]
+    if len(match)!=1 or match.iloc[0][keys].tolist()!=expected:
+        raise ValueError(f"Source mismatch for {r.transaction_id}. Check batch and CSV order.")
+    related = data.Sender_account.isin([r.sender_account,r.receiver_account]) | (
+        data.Receiver_account.isin([r.sender_account,r.receiver_account]))
+    return data[related & (data.event_time<r.event_time) &
+                (data.event_time>=r.event_time-pd.Timedelta(days=90))].copy()
+
+
+def transfers(h):
+    return ~h.product_code.isin(["CD","CW"]) & (h.Sender_account!=h.Receiver_account)
+
+
+def counterparties(h,r):
+    lines = []
+    for days in (7,30,90):
+        window = h[h.event_time>=r.event_time-pd.Timedelta(days=days)]
+        sent = window.Sender_account==r.sender_account
+        received = window.Receiver_account==r.receiver_account
+        pair = sent & received
+        edges = transfers(window)
+        feature = "pair_count_30d" if days==30 else f"pair_{days}d"
+        count = pair.sum() if days==30 else (pair & edges).sum()
+        lines.append(f"{days}d | {feature}={count} | sender records {sent.sum()} | "
+                     f"recipient records {received.sum()} | distinct transfer recipients "
+                     f"{window.loc[sent & edges,'Receiver_account'].nunique()} | distinct transfer "
+                     f"senders to recipient {window.loc[received & edges,'Sender_account'].nunique()}")
+    return lines
+
+
+def amounts(h,r):
+    sample = h.loc[(h.Sender_account==r.sender_account) & (h.product_code==r.product_code)
+                   & (h.payment_ccy==r.payment_ccy),"amount"].tolist()
+    if not sample:
+        return "No prior same-product, same-currency sender benchmark in 90 days."
+    middle = median(sample)
+    return (f"90d sender benchmark for {r.product_code} in {r.payment_ccy} "
+            f"(n={len(sample)}) | median {middle:f} | current / median {r.amount_value/middle:.2f}x")
+
+
+def flows(h,r):
+    if r.product_code in ("CD","CW") or r.sender_account==r.receiver_account:
+        return "Transfer chain check omitted for cash or same-account entries."
+    incoming = h[transfers(h) & (h.Receiver_account==r.sender_account) &
+                 (h.Received_currency.str.upper().str.strip()==r.payment_ccy) &
+                 (h.event_time>=r.event_time-pd.Timedelta(hours=24))]
+    refs = ", ".join(incoming.transaction_id.tail(3))
+    return (f"Prior 24h | transfers to the sender in the payment currency = {len(incoming)}. "
+            + (f"Latest references {refs}. " if refs else "")+"Funding link unverified.")
+
+
+def risk(r, contributions):
+    pair = ["pair_7d","pair_count_30d","pair_90d"]
+    lines = []
+    if set(pair).issubset(contributions.index):
+        lines.append(f"Overlapping pair counts contribute {contributions[pair].sum():+.4f} "
+                     "log-odds in total. Treat as one relationship signal.")
+    if r.origin==r.destination and r.received_currency.strip().upper()==r.payment_ccy:
+        lines.append("Same bank country and currency on both sides. Payment purpose remains unknown.")
+    return lines
+
+
+def collect(path, rows, values):
+    data = scan(path,rows)
+    context, ledgers = {}, []
+    for key,r in rows.iterrows():
+        prior = history(data,r)
+        context[key] = counterparties(prior,r)+[amounts(prior,r),flows(prior,r)]+risk(r,values.loc[key])
+        prior.insert(0,"alert_id",key)
+        ledgers.append(prior)
+    return context,pd.concat(ledgers,ignore_index=True)
