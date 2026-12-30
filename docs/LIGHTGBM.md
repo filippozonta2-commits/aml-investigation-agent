@@ -29,3 +29,18 @@ Historical windows in behavior.py and features_v2.py exclude simultaneous events
 Run python -m aml.ml.stability data/ml-full-RUN artifacts/boost-tx-RUN with the respective dataset and original 34-feature model folders. The original is replayed and its final June AP checked. The capped refit changes only max_delta_step to 1 for 200 rounds. The regularized refit also changes tree complexity, L2 and learning rate for 1,000 rounds. Compare at 200 trees first. Spark data export order may differ across runs.
 
 The study deliberately runs the full trajectories without early stopping. Each local model and its policy and typology tables represent the earliest sampled checkpoint maximizing June AP within that configuration. The ZIP includes aggregate metrics and settings only. Inspect raw margins, saturation, Brier, log loss and precision at the 90% recall target together. June is exploratory. This study cannot identify the effect of individual removed features or establish future performance.
+
+## Bounded history V3
+
+Run python -m aml.ml.boost data/ml-full-RUN --v3 from the project root. Use the original CSVs and leave ample space for Spark shuffles and temporary Parquet files. This option runs the complete sequence, overriding --sets. Training uses 200 trees and max_delta_step=1 throughout. Compare the newly trained baseline in the same run. June remains exploratory. JSON and CSV summaries go to artifacts/boost-v3-*.zip.
+
+| Stage | Total | Added signals |
+| --- | ---: | --- |
+| baseline | 34 | Original transaction-only inputs |
+| v3A | 40 | Directed pair frequency, gap in seconds and activity shares |
+| v3B | 48 | Degrees, reverse transfers, mutual neighbors and common sources |
+| v3C | 54 | Recent incoming and outgoing counts, timing and share by count |
+| v3D | 60 | Equal amounts, logarithmic bands, sums and maxima within payment currency |
+| v3E | 70 | Cash activity and rolling sender, recipient and product counts |
+
+The 36 new signals use [event time minus window, event time) and are null until the source covers the requested duration. Historical gaps and undefined shares may also be null. Existing baseline fields retain their prior semantics. Currency bands use floor(20 log10(amount)). Network edges exclude cash and self transfers. Reciprocal edges capture two-way activity, not general cycle detection. Flows are activity counts, not a claim about tracing the same funds. Cash uses the dataset sender field without inferring account ownership. No customer tenure or lifetime features are added.

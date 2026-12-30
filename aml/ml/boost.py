@@ -14,7 +14,7 @@ from aml.ml.transaction_inputs import BEHAVIOR, FLOW, RULES, VERSION, feature_se
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def prepare(folder, source, tmp):
+def prepare(folder, source, tmp, v3=False):
     from pyspark.sql import SparkSession, functions as F
     from aml.ml.logistic import SETS, population
     from prepare_ml import CATS
@@ -33,8 +33,12 @@ def prepare(folder, source, tmp):
         raise ValueError("Transaction input schema changed")
     a, b = feature_sets()["A"], feature_sets()["B"]
     info = dict(sets=feature_sets(), cats={})
+    if v3:
+        from aml.features_v3 import designs, NAMES
+        info.update(sets=designs(a), v3=True)
+        b = NAMES
     try:
-        extra = recover(spark, source, tmp, manifest["config"])
+        extra = recover(spark, source, tmp, manifest["config"], v3=v3)
         for part, start, end in (("train", "2022-11-01", "2023-06-01"),
                                  ("validation", "2023-06-01", "2023-07-01")):
             df = spark.read.parquet(str(folder/"parquet"/("split="+part)))
@@ -98,6 +102,8 @@ def fit(tmp, out, key):
     params = dict(objective="binary", learning_rate=.05, num_leaves=31, min_data_in_leaf=100,
                   max_bin=63, num_threads=2, force_col_wise=True, histogram_pool_size=128,
                   deterministic=True, seed=42, verbosity=-1)
+    if info.get("v3"):
+        params["max_delta_step"] = 1
     data = lgb.Dataset(x, label=y, feature_name=cols,
                        categorical_feature=[c for c in cols if c in info["cats"]])
     model = lgb.train(params, data, num_boost_round=200)
@@ -110,7 +116,7 @@ def fit(tmp, out, key):
     points.to_csv(out/(key+"_points.csv"))
     detail.to_csv(out/(key+"_typologies.csv"))
     curve.to_csv(out/(key+"_pr.csv.gz"), index=False)
-    (out/(key+".json")).write_text(json.dumps(dict(version=VERSION, ap=ap, features=cols, params=params,
+    (out/(key+".json")).write_text(json.dumps(dict(version="bounded-v3" if info.get("v3") else VERSION, ap=ap, features=cols, params=params,
         rounds=200, categories=info["cats"] if key != "B" else {},
         train=info["train"], validation=info["validation"]), indent=2))
     print(key, "AP", round(ap, 6), flush=True)
@@ -123,18 +129,21 @@ if __name__ == "__main__":
     parser.add_argument("--source", type=Path, default=ROOT.parent/"Data")
     parser.add_argument("--sets", choices=list("ABC"), nargs="+", default=["A"])
     parser.add_argument("--export", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--v3", action="store_true", help="Capped baseline and five cumulative V3 models")
     args = parser.parse_args()
+    if args.v3:
+        args.sets = ["baseline","v3A","v3B","v3C","v3D","v3E"]
     if args.export:
-        prepare(args.folder, args.source, args.export)
+        prepare(args.folder, args.source, args.export, args.v3)
     else:
         import lightgbm, pyarrow
         root = ROOT/"artifacts"
         root.mkdir(exist_ok=True)
-        out = Path(mkdtemp(prefix="boost-tx-", dir=root))
+        out = Path(mkdtemp(prefix="boost-v3-" if args.v3 else "boost-tx-", dir=root))
         print("Output:", out, flush=True)
         with TemporaryDirectory(dir=out) as work:
             subprocess.run([sys.executable, "-m", "aml.ml.boost", str(args.folder.resolve()),
-                            "--source", str(args.source.resolve()), "--export", work], check=True)
+                            "--source", str(args.source.resolve()), "--export", work] + (["--v3"] if args.v3 else []), check=True)
             for key in dict.fromkeys(args.sets):
                 fit(Path(work), out, key)
         with ZipFile(out.with_suffix(".zip"), "w", ZIP_DEFLATED) as archive:

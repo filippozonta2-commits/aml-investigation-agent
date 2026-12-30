@@ -7,7 +7,7 @@ EXTRA = ["prior_incoming", "prior_deposit", "reverse_transfer", "same_amount_cou
          "outward_transfer", "destination_score", "destination_unmapped"]
 
 
-def recover(spark, source, tmp, cfg):
+def recover(spark, source, tmp, cfg, v3=False):
     indexed = tmp / "indexed.csv"
     index_csv(source / "SAML-D.csv", indexed, 1)
     raw = spark.read.csv(str(indexed), header=True, escape='"', mode="FAILFAST")
@@ -26,6 +26,13 @@ def recover(spark, source, tmp, cfg):
         "cast(product_code not in ('CD','CW') and Sender_account <> Receiver_account as int) as outward_transfer",
         "overall_risk_score as destination_score",
         "cast(overall_risk_score is null as int) as destination_unmapped").write.parquet(target)
+    if v3:
+        from aml.features_v3 import build
+        print("Building V3 histories", flush=True)
+        history = str(tmp / "v3")
+        build(clean).write.parquet(history)
+        indexed.unlink()
+        return spark.read.parquet(target).join(spark.read.parquet(history), "transaction_id")
     indexed.unlink()
     return spark.read.parquet(target)
 
