@@ -57,3 +57,5 @@ Keep new processing modules inside the package, with tests and documentation alo
 For this research exercise we assume annual publication on January 1 and constant scores through December 31. We apply the same snapshot to 2022 and 2023. Its historical availability cannot be verified. The AML003 ablation tests sensitivity to this assumption in the original feature set.
 
 [Model risk register](docs/MODEL_RISK_REGISTER.md)
+
+[Build the initial alert queue and CSV](docs/ALERTS.md)
