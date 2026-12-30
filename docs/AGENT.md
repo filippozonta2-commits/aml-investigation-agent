@@ -27,3 +27,23 @@ Append --narrative to a provider command. This requests a cited qualitative draf
 The local validator checks citation membership, focus, format and numeric content. It blocks closure recommendations when available checks were skipped. Model review cannot establish factual accuracy. If validation fails or the remaining estimate is insufficient, use brief.txt. Only accepted drafts produce narrative.txt. Recommendations never update the case.
 
 Run `python -m aml.agent.evaluate "$D"` to summarize completed V2 reviews. Tool coverage measures checks executed, not claim accuracy. Audit factual accuracy manually against cited sources. Costs for recorded successful responses use supplied rates and reported tokens, ignoring discounts. Missing usage, interrupted runs and earlier versions may be absent. Check provider billing for actual charges.
+
+## V3 source-bound drafts
+
+Use --v3 instead of --narrative. Existing V2 commands remain available. V3 builds claims.json and narrative.txt from trusted local exports. Each factual statement has a source, scope and values. The planner selects a focus. Local policy fills unselected checks, recorded in metrics.json. A live model can select a non-binding recommendation and a matching focus reference only. Free-form model claims cannot enter the report. Source correctness and advice still require human review. Offline runs default to further investigation.
+
+```sh
+python -m aml.agent.review "$D" --v3 --later 24
+python -m aml.agent.review "$D" --v3 --later 24 --provider openai --model "$AML_MODEL" --rates "$INPUT_RATE" "$OUTPUT_RATE" --budget 0.05
+```
+
+## Offline validation cohort
+
+```sh
+Q=artifacts/frozen-ml-full-pkd3t_le/alerts
+python -m aml.agent.sample "$Q" --source ../Data/SAML-D.csv
+```
+
+Omit --source to export only audit.csv. Default seed 42 selects 100 distinct alerts across observed product, priority and V2-hit combinations. Round-robin allocation favors coverage of small groups. The sample is not proportional. For population estimates weight each sampled alert by population divided by sample_size within its stratum. The CSV order corresponds to item-001 onward. Keep outputs private.
+
+With --source the command scans batch 1 once and creates independent directories with pre-event history, separate 24-hour follow-up and an offline V3 draft. No remote calls or decisions. Check for the completed count before interpreting results. Have an independent reviewer count factual statements and unsupported claims against original records and record judgments in audit.csv. Offline checks cannot evaluate live model decisions. For that comparison, run the provider command on individual item directories, track costs and review blinded outputs separately. Tool coverage is not factual accuracy.

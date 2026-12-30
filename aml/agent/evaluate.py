@@ -9,7 +9,7 @@ def evaluate(folder):
     groups = {}
     for path in folder.rglob("review-*/metrics.json"):
         row = json.loads(path.read_text())
-        key = row["provider"],row["model"],row["narrative"]!="not requested"
+        key = row.get("version",2),row["provider"],row["model"],row["narrative"]!="not requested"
         groups.setdefault(key,[]).append(row)
     for key,rows in groups.items():
         costs = [r["estimated_usd"] for r in rows if r["estimated_usd"] is not None]

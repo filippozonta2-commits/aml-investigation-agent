@@ -63,7 +63,7 @@ def load(folder,later):
     return r,h,readers
 
 
-def run(folder,provider="offline",model=None,budget=None,rates=None,later=None,narrative=False):
+def run(folder,provider="offline",model=None,budget=None,rates=None,later=None,narrative=False,v3=False):
     start = time.monotonic()
     if narrative and provider=="offline":
         raise ValueError("Narrative requires an explicit model provider")
@@ -72,6 +72,10 @@ def run(folder,provider="offline",model=None,budget=None,rates=None,later=None,n
     chooser = None if provider=="offline" else Chat(provider,model,budget,rates)
     facts,focus = plan(summary,readers,chooser)
     selected = list(facts)
+    if v3:
+        for tool,reader in readers.items():
+            if tool not in facts:
+                facts[tool] = reader()
     if narrative and later and "later" not in facts:
         facts["later"] = readers["later"]()
     missing = [k for k in readers if k not in facts]
@@ -97,21 +101,25 @@ def run(folder,provider="offline",model=None,budget=None,rates=None,later=None,n
                    (r.alert_id,label,json.dumps(list(facts)),focus,out.name))
     reason = None
     status = "not requested"
-    if narrative:
+    if narrative or v3:
         from aml.agent.narrative import generate, NarrativeError
         try:
-            report = generate(chooser,summary,facts,focus,missing)
+            if v3:
+                from aml.agent.grounded import write_v3
+                report = write_v3(out,r,h,facts,focus,chooser)
+            else:
+                report = generate(chooser,summary,facts,focus,missing)
         except (ValueError,KeyError,TypeError,IndexError,OSError) as exc:
             status = "withheld"
             reason = str(exc) if isinstance(exc,NarrativeError) else "unexpected "+type(exc).__name__
             print("Narrative withheld:",reason,"| Use the evidence brief.")
         else:
-            status = "model checked"
+            status = "source bound" if v3 else "model checked"
             (out/"narrative.txt").write_text(report,encoding="utf-8")
     usage = chooser.usage if chooser else []
     cost = (sum(x["estimated_usd"] for x in usage)
             if all("estimated_usd" in x for x in usage) else None)
-    metrics = dict(provider=provider,model=model,seconds=round(time.monotonic()-start,3),
+    metrics = dict(version=3 if v3 else 2,provider=provider,model=model,seconds=round(time.monotonic()-start,3),
                    selected=selected,added_by_policy=[k for k in facts if k not in selected],
                    skipped=missing,tool_coverage=len(facts)/len(readers),narrative=status,
                    narrative_reason=reason,usage=usage,estimated_usd=cost)
@@ -130,7 +138,9 @@ if __name__=="__main__":
     parser.add_argument("--model")
     parser.add_argument("--budget",type=float)
     parser.add_argument("--rates",type=float,nargs=2)
-    parser.add_argument("--narrative",action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--narrative",action="store_true")
+    mode.add_argument("--v3",action="store_true")
     parser.add_argument("--later",type=int,choices=[24,72,168])
     try:
         run(**vars(parser.parse_args()))
