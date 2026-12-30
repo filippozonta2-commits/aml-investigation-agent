@@ -51,3 +51,14 @@ With --source the command scans batch 1 once and creates independent directories
 ### Batch reconciliation
 
 Each new batch writes reconciliation.csv with one status per selected alert. Source amounts use the ingestion DECIMAL(24,8) rounding convention. The original Amount field remains available. If an anchor is missing, duplicated or inconsistent, its review is blocked. The other items continue with the original sample numbering. Any blocked items produce a nonzero exit after the report is written. Never treat a partial batch as complete. Rerunning creates a separate directory and preserves prior output.
+
+## V3 live pilot on macOS or Linux
+
+Set V to the completed offline validation directory. The default validates ten inputs locally. Add --execute only to send synthetic aggregate evidence to OpenAI. Check model rates before use.
+
+```sh
+python -m aml.agent.pilot "$V" --limit 10
+python -m aml.agent.pilot "$V" --limit 10 --budget 0.50 --execute
+```
+
+The limit selects the first N rows in audit order. Increasing it to 100 reuses prior results. Keep pilot.json in place. Each attempted row is checkpointed before API access and skipped on subsequent runs, including uncertain or failed attempts. Inspect failed, pending or withheld rows manually. The command returns a nonzero status for incomplete cohorts. pilot.csv tracks recommendations and costs. The cumulative estimate reserves USD 0.05 per new attempt and settles successful reviews using reported token usage. Rates default to 0.40 and 1.60 USD per million tokens. Override with --rates INPUT OUTPUT. Estimates cannot guarantee actual provider charges. A successful run measures execution only. Audit recommendations independently.
