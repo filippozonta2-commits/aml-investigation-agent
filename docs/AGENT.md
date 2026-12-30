@@ -16,6 +16,14 @@ python -m aml.agent.review "$D" --provider openai --model "$AML_MODEL" --budget 
 
 The planner requests one function at a time using Chat Completions. It sees product, currency, priority, score, rule codes and results from selected tools including aggregated amounts. Use synthetic exports only. The program does not send source files, account IDs, analyst notes or transaction IDs. For local execution choose a locally hosted model. A remote request transmits financial context. No automated retries or provider fallback.
 
-Each tool may run once. Relationships and profiles are mandatory before finish. Up to six model calls including finish, capped at 512 completion tokens per call. OpenAI mode reserves estimated input cost using the payload byte length plus 2048 tokens and full completion allowance before each call. This is a conservative estimate using supplied rates, not a billing guarantee. Failed runs may incur charges.
+Each tool may run once. Relationships and profiles are mandatory before finish. Up to six planning calls including finish, capped at 512 completion tokens per call. OpenAI mode reserves estimated input cost using the payload byte length plus 2048 tokens and full completion allowance before each call. This is a conservative estimate using supplied rates, not a billing guarantee. Failed runs may incur charges.
 
-The model chooses checks and a focus. Local templates render observed facts and the corresponding analyst question. No free-form model text, database edits to cases or automatic decisions. Each successful run creates brief.txt and findings.csv in a fresh review directory and logs tool order and focus to reviews.sqlite. Previous runs are not injected into the model. Keep the entire directory private.
+The model chooses checks and a focus. Local templates render observed facts and the corresponding analyst question. The default brief excludes model prose. No case edits or automatic decisions. Each successful run creates brief.txt and findings.csv in a fresh review directory and logs tool order and focus to reviews.sqlite. Previous runs are not injected into the model. Keep the entire directory private.
+
+## Optional V2 draft and evaluation
+
+Append --narrative to a provider command. This requests a cited qualitative draft and a separate review by the same model within the same estimated budget (up to eight calls total). With --later the requested retrospective check is added if skipped by the planner. It is marked separately in metrics.json. No retrospective evidence changes the frozen score.
+
+The local validator checks citation membership, focus, format and numeric content. It blocks closure recommendations when available checks were skipped. Model review cannot establish factual accuracy. If validation fails or the remaining estimate is insufficient, use brief.txt. Only accepted drafts produce narrative.txt. Recommendations never update the case.
+
+Run `python -m aml.agent.evaluate "$D"` to summarize completed V2 reviews. Tool coverage measures checks executed, not claim accuracy. Audit factual accuracy manually against cited sources. Costs for recorded successful responses use supplied rates and reported tokens, ignoring discounts. Missing usage, interrupted runs and earlier versions may be absent. Check provider billing for actual charges.
