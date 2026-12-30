@@ -2,6 +2,10 @@
 
 Local PySpark research on synthetic SAML-D transactions. Compare two rule engines on the same transactions and prepare chronological datasets for model experiments. The investigation agent and dashboard are planned.
 
+## Current model
+
+[Transaction-only LightGBM](docs/LIGHTGBM.md) trains A with 34 inputs from the existing ML dataset. The older V2 and logistic experiments remain historical baselines.
+
 ## Quick start
 
 Use the existing virtual environment or create one from the repository root. A suggested setup is Python 3.11 and JDK 17.

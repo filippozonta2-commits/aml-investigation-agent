@@ -9,6 +9,7 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
+from aml.ml.transaction_inputs import feature_sets
 from aml.ml.boost import ROOT, matrix, prepare
 
 
@@ -72,6 +73,8 @@ def analyze(model, x, y, kinds, cw, saved, ap, out):
 
 def run(folder, source, run_dir):
     meta = json.loads((run_dir/"A.json").read_text())
+    if meta["features"] != feature_sets()["A"]:
+        raise ValueError("Retrain with python -m aml.ml.boost before auditing the transaction-only model")
     model = lgb.Booster(model_file=str(run_dir/"A.txt"))
     points = pd.read_csv(run_dir/"A_points.csv",index_col=0,float_precision="round_trip")
     out = Path(mkdtemp(dir=run_dir.parent,prefix="audit-boost-"))

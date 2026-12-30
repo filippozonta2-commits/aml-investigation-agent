@@ -9,6 +9,8 @@ import sys
 from tempfile import TemporaryDirectory, mkdtemp
 from zipfile import ZipFile, ZIP_DEFLATED
 
+from aml.ml.transaction_inputs import BEHAVIOR, FLOW, RULES, VERSION, feature_sets
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -27,8 +29,10 @@ def prepare(folder, source, tmp):
              .config("spark.driver.memory", "2g").config("spark.sql.session.timeZone", "UTC")
              .config("spark.sql.shuffle.partitions", "16")
              .config("spark.sql.files.maxPartitionBytes", "16m").getOrCreate())
-    a, b = SETS["A"] + EXTRA, SETS["B"]
-    info = dict(sets=dict(A=a, B=b, C=a+b), cats={})
+    if not (set(BEHAVIOR) <= set(SETS["A"]) and set(RULES) <= set(SETS["B"]) and FLOW == EXTRA):
+        raise ValueError("Transaction input schema changed")
+    a, b = feature_sets()["A"], feature_sets()["B"]
+    info = dict(sets=feature_sets(), cats={})
     try:
         extra = recover(spark, source, tmp, manifest["config"])
         for part, start, end in (("train", "2022-11-01", "2023-06-01"),
@@ -39,7 +43,8 @@ def prepare(folder, source, tmp):
                 for c in CATS:
                     info["cats"][c] = sorted(r[0] for r in df.select(c).distinct().collect()
                                               if r[0] is not None)
-            data = attach(df, extra, info[part][0])
+            selected = df.select("transaction_id", "event_time", "target", *BEHAVIOR, *RULES)
+            data = attach(selected, extra, info[part][0])
             data.select("transaction_id", "target", *[
                 (F.col(c) if c in CATS else F.col(c).cast("float")).alias(c)
                 for c in a+b]).write.parquet(str(tmp/part))
@@ -105,7 +110,7 @@ def fit(tmp, out, key):
     points.to_csv(out/(key+"_points.csv"))
     detail.to_csv(out/(key+"_typologies.csv"))
     curve.to_csv(out/(key+"_pr.csv.gz"), index=False)
-    (out/(key+".json")).write_text(json.dumps(dict(ap=ap, features=cols, params=params,
+    (out/(key+".json")).write_text(json.dumps(dict(version=VERSION, ap=ap, features=cols, params=params,
         rounds=200, categories=info["cats"] if key != "B" else {},
         train=info["train"], validation=info["validation"]), indent=2))
     print(key, "AP", round(ap, 6), flush=True)
@@ -116,7 +121,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--source", type=Path, default=ROOT.parent/"Data")
-    parser.add_argument("--sets", choices=list("ABC"), nargs="+", default=list("ABC"))
+    parser.add_argument("--sets", choices=list("ABC"), nargs="+", default=["A"])
     parser.add_argument("--export", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.export:
@@ -125,7 +130,7 @@ if __name__ == "__main__":
         import lightgbm, pyarrow
         root = ROOT/"artifacts"
         root.mkdir(exist_ok=True)
-        out = Path(mkdtemp(prefix="boost-", dir=root))
+        out = Path(mkdtemp(prefix="boost-tx-", dir=root))
         print("Output:", out, flush=True)
         with TemporaryDirectory(dir=out) as work:
             subprocess.run([sys.executable, "-m", "aml.ml.boost", str(args.folder.resolve()),

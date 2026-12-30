@@ -8,9 +8,9 @@ python -m pip install -r requirements-boost.txt
 python -m aml.ml.boost data/ml-full-RUN
 ```
 
-Replace RUN with the build suffix. Optional --sets C runs only C. Spark reconstructs seven upstream fields and checks IDs and amounts before exiting. Native training uses two threads and temporary float32 memory maps. Allow several GB of free disk. Peak memory depends on the dataset and system.
+Replace RUN with the build suffix. Default training runs A only. Use --sets A B C for all three. Spark reconstructs seven upstream fields and checks IDs and amounts before exiting. Native training uses two threads and temporary float32 memory maps. Allow several GB of free disk. Peak memory depends on the dataset and system.
 
-A uses 41 behavioral and transaction inputs plus seven upstream inputs. B uses 27 rule inputs including counters. C combines both. These are full feature sets, unlike the reduced logistic designs. Categorical codes follow sorted training levels, unknowns are missing (-1). Each model uses 200 rounds without early stopping or resampling. No test split is scored.
+Transaction-v1 uses an explicit allowlist. A uses 27 transaction and behavioral inputs plus seven flow and geography inputs. Time since the last observed outgoing transaction remains a recency measure. No tenure, lifetime counts or ratios, established flags, first-ever flags or days since last pair enter training. B uses only AML008, AML011 and AML012 and their missing flags. C combines both sets. The historical V2 and LR research pipelines and input Parquet retain their original schemas for reproducibility. Use fresh model folders for the audit. For legacy models use commit 1eff1cb. Categorical codes follow sorted training levels, unknowns are missing (-1). Each model uses 200 rounds without early stopping or resampling. No test split is scored.
 
 Each artifacts/boost-* folder holds native models, ordered columns, category levels, AP, a compressed PR curve and policy tables. The ZIP includes only JSON and summary CSVs. Thresholds include all ties. Recall policies choose the highest cutoff reaching the target. Budget policies use the largest feasible whole score groups (10 per mille equals 1%). An empty selection has blank threshold and precision. Typology columns give recall under each global policy. Costs are hypothetical FP + k times FN for k in 10, 50, 100. Equal losses favor fewer alerts.
 
@@ -18,7 +18,7 @@ June informed rule design and threshold selection. Compare actual precision and 
 
 ## June replay
 
-Run python -m aml.ml.boost_audit data/ml-full-RUN artifacts/boost-RUN using the original folders, with their respective suffixes. Reuses the Spark export (including training category checks) and scores only June. Keep the original A.txt, A.json and A_points.csv together. No model fitting occurs.
+Run python -m aml.ml.boost_audit data/ml-full-RUN artifacts/boost-tx-RUN using the original folders, with their respective suffixes. Reuses the Spark export (including training category checks) and scores only June. Keep the original A.txt, A.json and A_points.csv together. No model fitting occurs.
 
 The aggregate ZIP reports calibration by score band, Brier score, ties, and gain and TreeSHAP contributions in raw margin units on up to 2,000 rows per group (seed 42). Signed values are group means. Cash TP and FN use the Cash_Withdrawal label at the stored best F2 cutoff. CW negatives are all negative examples of product CW. The audit checks feature order, category maps, populations, AP, selected operating points and contribution sums. These checks cannot rule out leakage, generator artifacts or temporal drift.
 
