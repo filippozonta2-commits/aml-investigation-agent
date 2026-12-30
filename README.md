@@ -61,3 +61,5 @@ For this research exercise we assume annual publication on January 1 and constan
 [Build the initial alert queue and CSV](docs/ALERTS.md)
 
 [Manage cases and export review history](docs/ALERTS.md#human-case-review)
+
+[Generate a read-only investigation draft](docs/ALERTS.md#investigation-draft)

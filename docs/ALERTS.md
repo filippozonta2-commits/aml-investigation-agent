@@ -40,3 +40,18 @@ python -m aml.alerts.cases "$Q" close 1 --actor Reviewer --reason "Document the 
 Only the named owner may update an active case. Closure is final in this prototype. Escalation records a local status without sending anything. Actor names are self-declared. This local SQLite prototype has no authentication or tamper-proof logging.
 
 Keep cases.sqlite private and backed up. Export refreshes queue.csv and events.csv in the same directory. Join by case_id for review history and by alert_id for original evidence. The original Parquet and fact_alert.csv remain unchanged.
+
+## Investigation draft
+
+After building alerts, preview the highest score or select an alert. Use an existing case number to investigate the whole linked group.
+
+```sh
+Q=artifacts/frozen-ml-full-pkd3t_le/alerts
+python -m aml.agent.investigate "$Q"
+python -m aml.agent.investigate "$Q" --alert ALT-AC001
+python -m aml.agent.investigate "$Q" --case 1
+```
+
+Replace sample identifiers with your own. Each run creates a private investigation directory containing draft.txt and evidence.csv. Keep both local. The case path checks the source digest against SQLite in read-only mode. Both paths reconcile the SHAP margin to the score and exclude labels.
+
+This deterministic assistant uses the frozen model explanations and a checklist per V2 hit. It requires no LLM or network access. It summarizes selected alerts only, separates currencies and flags repeated identifiers within each role. It cannot establish account ownership, trace funds outside the selection or decide a case. Verify each finding before adding a human review note.
