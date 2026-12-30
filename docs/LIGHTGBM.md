@@ -23,3 +23,9 @@ Run python -m aml.ml.boost_audit data/ml-full-RUN artifacts/boost-tx-RUN using t
 The aggregate ZIP reports calibration by score band, Brier score, ties, and gain and TreeSHAP contributions in raw margin units on up to 2,000 rows per group (seed 42). Signed values are group means. Cash TP and FN use the Cash_Withdrawal label at the stored best F2 cutoff. CW negatives are all negative examples of product CW. The audit checks feature order, category maps, populations, AP, selected operating points and contribution sums. These checks cannot rule out leakage, generator artifacts or temporal drift.
 
 Historical windows in behavior.py and features_v2.py exclude simultaneous events. Monetary references use the preceding UTC day. Confirm availability of current transaction fields at the intended scoring time. The static annual country risk assumption still applies.
+
+## Stability study
+
+Run python -m aml.ml.stability data/ml-full-RUN artifacts/boost-tx-RUN with the respective dataset and original 34-feature model folders. The original is replayed and its final June AP checked. The capped refit changes only max_delta_step to 1 for 200 rounds. The regularized refit also changes tree complexity, L2 and learning rate for 1,000 rounds. Compare at 200 trees first. Spark data export order may differ across runs.
+
+The study deliberately runs the full trajectories without early stopping. Each local model and its policy and typology tables represent the earliest sampled checkpoint maximizing June AP within that configuration. The ZIP includes aggregate metrics and settings only. Inspect raw margins, saturation, Brier, log loss and precision at the 90% recall target together. June is exploratory. This study cannot identify the effect of individual removed features or establish future performance.
