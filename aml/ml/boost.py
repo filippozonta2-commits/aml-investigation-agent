@@ -49,7 +49,7 @@ def prepare(folder, source, tmp, v3=False):
                                               if r[0] is not None)
             selected = df.select("transaction_id", "event_time", "target", *BEHAVIOR, *RULES)
             data = attach(selected, extra, info[part][0])
-            data.select("transaction_id", "target", *[
+            data.select("transaction_id", "target", F.date_format("event_time","yyyyMM").alias("_month"), *[
                 (F.col(c) if c in CATS else F.col(c).cast("float")).alias(c)
                 for c in a+b]).write.parquet(str(tmp/part))
     finally:

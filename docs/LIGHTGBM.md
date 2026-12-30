@@ -50,3 +50,11 @@ The 36 new signals use [event time minus window, event time) and are null until 
 Run python -m aml.ml.boost_audit data/ml-full-RUN artifacts/boost-v3-RUN --v3 with your actual folder suffixes. Keep v3E.txt, v3E_points.csv and v3E.json in the original folder. This rebuilds inputs and replays June with the saved thresholds. No retraining or test scoring occurs.
 
 The audit-v3 ZIP includes families.csv with the mean absolute and signed sums of per-row raw TreeSHAP contributions by feature family. These reflect fitted model behavior, not causal effects. Baseline contains the 34 original inputs. TP, FP and FN use best F2. The extra groups capture additional alerts at the 90% recall policy relative to best F2. Check sample sizes, especially for false positives. typologies.csv counts positives and detections by policy.
+
+## V3-E robustness
+
+Run python -m aml.ml.robustness data/ml-full-RUN using the original data. The default runs all seven sequential fits after one Spark export. Optional --group ablation runs only June, --group time only April and May. No new dependencies. Reports are in artifacts/robustness-*.zip. Compare the full June AP against the earlier V3-E run before interpreting differences. Export ordering may affect binning.
+
+June uses the same 200-tree capped design for full, no_pair (including reverse counts), no_network (including 24-hour degrees and reverse flags), no_country (external scores and mapping status), and cash_mask. The latter blanks pair and recipient activity fields only on current CD/CW rows in training and validation. It tests sensitivity to endpoint encoding without asserting account ownership or rewriting historical aggregates. Exclusions overlap and their effects cannot be added. design.json records the exact fields.
+
+The full model also trains from November through March to score April and from November through April to score May. Categories come only from the respective training months. History may update during scoring from earlier transactions. Compare AP and recall at a 1% budget across months. Per-month recall and F2 cutoffs use that month's labels and do not measure transfer of a frozen threshold. These retrospective development checks leave July and August out of scoring.
