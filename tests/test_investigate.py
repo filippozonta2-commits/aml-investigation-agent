@@ -54,3 +54,12 @@ class Investigation(unittest.TestCase):
         title,rows = agent.select(self.folder,alert="B")
         with self.assertRaises(AssertionError):
             agent.explain(self.folder,rows.assign(score=.8))
+
+    def test_prepare_queue(self):
+        folder = self.folder/"frozen-ml-full-test"/"alerts"
+        with self.assertRaisesRegex(ValueError,"--prepare"):
+            agent.prepare_queue(folder)
+        folder.mkdir(parents=True)
+        with self.assertRaisesRegex(ValueError,"Incomplete"):
+            agent.prepare_queue(folder,True)
+        agent.prepare_queue(self.folder,True)

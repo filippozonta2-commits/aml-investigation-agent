@@ -55,3 +55,5 @@ python -m aml.agent.investigate "$Q" --case 1
 Replace sample identifiers with your own. Each run creates a private investigation directory containing draft.txt and evidence.csv. Keep both local. The case path checks the source digest against SQLite in read-only mode. Both paths reconcile the SHAP margin to the score and exclude labels.
 
 This deterministic assistant uses the frozen model explanations and a checklist per V2 hit. It requires no LLM or network access. It summarizes selected alerts only, separates currencies and flags repeated identifiers within each role. It cannot establish account ownership, trace funds outside the selection or decide a case. Verify each finding before adding a human review note.
+
+For a first preview when the alerts directory has not been created yet, run `python -m aml.agent.investigate "$Q" --prepare`. This runs the Spark alert builder once using frozen scores. Existing complete queues are reused. Incomplete directories are preserved for inspection.

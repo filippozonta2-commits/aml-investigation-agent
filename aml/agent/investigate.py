@@ -99,6 +99,30 @@ def draft(title, rows, values):
     return "\n".join(lines)+"\n"
 
 
+def prepare_queue(folder, prepare=False):
+    missing = [f for f in ("fact_alert.parquet", "shap.parquet") if not (folder/f).is_file()]
+    if not missing:
+        return
+    if folder.exists():
+        raise ValueError(f"Incomplete queue at {folder}. Missing {missing}. Existing files preserved.")
+    frozen = folder.resolve().parent
+    if folder.name != "alerts" or not frozen.name.startswith("frozen-ml-full-"):
+        raise ValueError(f"Check the alert directory: {folder}")
+    if not prepare:
+        raise ValueError("Queue missing. Repeat with --prepare to build alerts from frozen scores.")
+    from aml.alerts.build import ROOT, run as build
+    if frozen.parent != (ROOT/"artifacts").resolve():
+        raise ValueError("Expected the repository artifacts directory")
+    data = ROOT/"data"/frozen.name.removeprefix("frozen-")
+    required = [frozen/f for f in ("model.txt","scores.parquet","frozen.json")]
+    required += [data/"manifest.json", data/"parquet/split=test",
+                 ROOT.parent/"Data/SAML-D.csv", ROOT.parent/"Data/country_risk.csv"]
+    absent = [str(f) for f in required if not f.exists()]
+    if absent:
+        raise ValueError("Missing local inputs. Verify paths: " + ", ".join(absent))
+    build(data)
+
+
 def run(folder, case=None, alert=None):
     title,rows = select(folder,case,alert)
     values = explain(folder,rows)
@@ -118,4 +142,12 @@ if __name__ == "__main__":
     choice = parser.add_mutually_exclusive_group()
     choice.add_argument("--case",type=int)
     choice.add_argument("--alert")
-    run(**vars(parser.parse_args()))
+    parser.add_argument("--prepare",action="store_true",help="Build a missing queue from frozen scores")
+    args = parser.parse_args()
+    try:
+        prepare_queue(args.folder,args.prepare)
+        if args.case is not None and not (args.folder/"cases.sqlite").is_file():
+            parser.error("Initialize cases and open a case first")
+    except (ValueError,FileNotFoundError) as exc:
+        parser.error(str(exc))
+    run(args.folder,args.case,args.alert)
