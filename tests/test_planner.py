@@ -34,3 +34,22 @@ class Planner(unittest.TestCase):
         facts,focus = plan({},self.readers,Chat("ollama","mock"))
         self.assertEqual(list(facts),["profile","relationships"])
         self.assertEqual(focus,"profile")
+
+    @patch.dict(os.environ,OPENAI_API_KEY=" sk-fake ")
+    @patch("http.client.HTTPSConnection")
+    def test_private_auth_error(self,client):
+        response = client.return_value.getresponse.return_value
+        response.status = 401
+        for code in ("invalid_api_key","ip_not_authorized","unknown"):
+            response.read.return_value = json.dumps({"error":{"code":code,"message":"sk-fake"}})
+            with self.assertRaisesRegex(ValueError,"401") as caught:
+                Chat("openai","mock",1,[1,1])({}, {}, [])
+            self.assertNotIn("sk-fake",str(caught.exception))
+            if code!="unknown":
+                self.assertIn(code,str(caught.exception))
+        self.assertEqual(client.return_value.request.call_args.args[3]["Authorization"],"Bearer sk-fake")
+
+    @patch.dict(os.environ,OPENAI_API_KEY="sk-fakesk-fake")
+    def test_double_paste(self):
+        with self.assertRaisesRegex(ValueError,"twice"):
+            Chat("openai","mock",1,[1,1])
