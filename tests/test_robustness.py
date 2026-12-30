@@ -39,3 +39,13 @@ class RobustnessTest(unittest.TestCase):
             result = pd.read_csv(out/"summary.csv")
             self.assertEqual(result.train.tolist(),[1200]*5+[400,800])
             self.assertEqual(result.features.tolist(),[70,59,59,68,70,70,70])
+
+            study(root,out,["202304","202305","202306"],country=True)
+            fixed = pd.read_csv(out/"fixed_april.csv")
+            self.assertEqual(len(fixed),12)
+            for _, block in fixed.groupby([fixed.run.str[7:], "policy"]):
+                self.assertEqual(block.threshold.nunique(),1)
+                self.assertEqual(len(block),3)
+            self.assertTrue((fixed.tp+fixed.fp == fixed.alerts).all())
+            self.assertTrue((fixed.tp+fixed.fn == 20).all())
+            self.assertEqual(pd.read_csv(out/"summary.csv").features.tolist(),[70,68]*3)

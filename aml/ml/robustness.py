@@ -84,7 +84,19 @@ def read(tmp, month, train, cols, cats, counts, mask, types):
     return x,y,kinds
 
 
-def study(tmp,out,months):
+def fixed_point(y, score, threshold):
+    hit = score >= threshold
+    alerts = int(hit.sum())
+    tp = int(y[hit].sum())
+    return dict(threshold=threshold, alerts=alerts, tp=tp, fp=alerts-tp,
+                fn=int(y.sum())-tp, alert_rate=alerts/len(y),
+                precision=tp/alerts if alerts else None, recall=tp/int(y.sum()))
+
+
+def study(tmp,out,months,country=False):
+    if country and list(months) != ["202304","202305","202306"]:
+        raise ValueError("Country comparison requires April, May and June in order")
+    thresholds, fixed = {}, []
     info = json.loads((tmp/"info.json").read_text())
     if info["sets"]["v3E"] != FULL:
         raise ValueError("Unexpected design")
@@ -98,7 +110,8 @@ def study(tmp,out,months):
         june = month=="202306"
         if june and (tr!=info["train"] or va!=info["validation"] or cats!=info["cats"]):
             raise ValueError("June population or category drift")
-        for name in (DROP if june else ["full"]):
+        variants = ["full","no_country"] if country else (DROP if june else ["full"])
+        for name in variants:
             key = month+"_"+name
             cols = [c for c in FULL if c not in DROP[name]]
             print("Training",key,len(cols),"features",tr,va,flush=True)
@@ -113,6 +126,13 @@ def study(tmp,out,months):
             del x,model
             ap,points,detail,curve = report(y,score,kinds if june else np.full(len(y),"all"))
             del curve
+            if country:
+                for policy in ("best_f2", "recall_90"):
+                    if month == "202304":
+                        thresholds[name,policy] = float(points.loc[policy,"threshold"])
+                    fixed.append(dict(run=key,policy=policy,reference="202304",
+                                      **fixed_point(y,score,thresholds[name,policy])))
+                pd.DataFrame(fixed).to_csv(out/"fixed_april.csv",index=False)
             points.to_csv(out/(key+"_points.csv"))
             if june:
                 detail.to_csv(out/(key+"_typologies.csv"))
@@ -131,9 +151,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
     parser.add_argument("--source",type=Path,default=ROOT.parent/"Data")
-    parser.add_argument("--group",choices=["all","ablation","time"],default="all")
+    parser.add_argument("--group",choices=["all","ablation","time","country"],default="all")
     args = parser.parse_args()
     months = {"ablation":["202306"],"time":["202304","202305"]}
+    months["country"] = months["time"]+months["ablation"]
     root = ROOT/"artifacts"
     root.mkdir(exist_ok=True)
     out = Path(mkdtemp(prefix="robustness-",dir=root))
@@ -141,7 +162,7 @@ if __name__ == "__main__":
     with TemporaryDirectory(dir=out) as tmp:
         subprocess.run([sys.executable,"-m","aml.ml.boost",str(args.folder.resolve()),
                         "--source",str(args.source.resolve()),"--export",tmp,"--v3"],check=True)
-        study(Path(tmp),out,months.get(args.group,months["ablation"]+months["time"]))
+        study(Path(tmp),out,months.get(args.group,months["ablation"]+months["time"]),country=args.group=="country")
     with ZipFile(out.with_suffix(".zip"),"w",ZIP_DEFLATED) as archive:
         for path in out.iterdir():
             archive.write(path,path.name)
