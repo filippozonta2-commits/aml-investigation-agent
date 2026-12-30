@@ -39,3 +39,41 @@ class AuditTest(unittest.TestCase):
             points.loc["best_f2","tp"] += 1
             with self.assertRaisesRegex(ValueError,"Replay mismatch"):
                 analyze(*args)
+
+    def test_v3_saved_replay(self):
+        try:
+            import lightgbm
+            import pyarrow
+        except ImportError:
+            self.skipTest("optional boosting dependencies")
+        import json
+        import pandas as pd
+        from unittest.mock import patch
+        from aml.ml.boost import fit
+        from aml.ml.boost_audit import run, designs, feature_sets
+
+        def export(folder,source,tmp,v3):
+            self.assertTrue(v3)
+            sets = designs(feature_sets()["A"])
+            info = dict(sets=sets,v3=True,types={"0":"Cycle"},cats={"product_code":["CW"],
+                        "payment_ccy":["USD"]})
+            for split,n in (("train",500),("validation",50)):
+                (tmp/split).mkdir()
+                y = [int(i%50==0) for i in range(n)]
+                info[split] = [n,sum(y)]
+                df = pd.DataFrame({c:list(range(n)) for c in sets["v3E"]})
+                df["product_code"], df["payment_ccy"] = "CW","USD"
+                df["transaction_id"], df["target"] = list(map(str,range(n))),y
+                df.to_parquet(tmp/split/"data.parquet",index=False)
+            (tmp/"info.json").write_text(json.dumps(info))
+
+        with TemporaryDirectory() as d:
+            root = Path(d)
+            saved = root/"saved"
+            saved.mkdir()
+            export(root,root,root,True)
+            fit(root,saved,"v3E")
+            with patch("aml.ml.boost_audit.prepare",side_effect=export):
+                run(root,root,saved,v3=True)
+            family = pd.read_csv(next(root.glob("audit-v3-*/families.csv")))
+            self.assertEqual(family.query("group == 'population'").features.sum(),70)

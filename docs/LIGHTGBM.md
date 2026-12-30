@@ -44,3 +44,9 @@ Run python -m aml.ml.boost data/ml-full-RUN --v3 from the project root. Use the 
 | v3E | 70 | Cash activity and rolling sender, recipient and product counts |
 
 The 36 new signals use [event time minus window, event time) and are null until the source covers the requested duration. Historical gaps and undefined shares may also be null. Existing baseline fields retain their prior semantics. Currency bands use floor(20 log10(amount)). Network edges exclude cash and self transfers. Reciprocal edges capture two-way activity, not general cycle detection. Flows are activity counts, not a claim about tracing the same funds. Cash uses the dataset sender field without inferring account ownership. No customer tenure or lifetime features are added.
+
+## V3-E audit
+
+Run python -m aml.ml.boost_audit data/ml-full-RUN artifacts/boost-v3-RUN --v3 with your actual folder suffixes. Keep v3E.txt, v3E_points.csv and v3E.json in the original folder. This rebuilds inputs and replays June with the saved thresholds. No retraining or test scoring occurs.
+
+The audit-v3 ZIP includes families.csv with the mean absolute and signed sums of per-row raw TreeSHAP contributions by feature family. These reflect fitted model behavior, not causal effects. Baseline contains the 34 original inputs. TP, FP and FN use best F2. The extra groups capture additional alerts at the 90% recall policy relative to best F2. Check sample sizes, especially for false positives. typologies.csv counts positives and detections by policy.
