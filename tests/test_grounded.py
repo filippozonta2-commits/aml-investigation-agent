@@ -49,3 +49,27 @@ class Grounded(unittest.TestCase):
             chat.request.return_value = ("recommend",dict(reference="unknown",advice="Recommend closure"))
             with self.assertRaises(NarrativeError):
                 write_v3(folder,alert,h,{},"profile",chat)
+
+    def test_partial_batch(self):
+        from unittest.mock import patch
+        from aml.agent.evidence import SourceMismatch
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            rows = pd.DataFrame(dict(alert_id=["A","B"],product_code="DC",priority="High",v2=True))
+            import aml.agent.sample as sample
+            for field in sample.FIELDS:
+                if field not in rows:
+                    rows[field]="test"
+            data=pd.DataFrame()
+            data.attrs["last"]=pd.Timestamp("2023-07-01")
+            with patch.object(sample.pd,"read_parquet",return_value=rows), \
+                 patch.object(sample.e,"scan",return_value=data), \
+                 patch.object(sample.e,"history",side_effect=[SourceMismatch("fields amount"),pd.DataFrame()]), \
+                 patch.object(sample,"followup",return_value=("",pd.DataFrame())), \
+                 patch.object(sample,"run") as review:
+                with self.assertRaisesRegex(SystemExit,"Incomplete batch"):
+                    batch(folder,"source",2)
+                review.assert_called_once()
+            dest=next(folder.glob("validation-*"))
+            self.assertFalse((dest/"item-001").exists())
+            self.assertEqual(pd.read_csv(dest/"reconciliation.csv").status.tolist(),["blocked","matched"])

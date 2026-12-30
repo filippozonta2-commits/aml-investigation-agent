@@ -1,6 +1,6 @@
 """Reconstruct selected SAML-D evidence using bounded CSV chunks."""
 from collections import Counter
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from statistics import median
 
 import pandas as pd
@@ -12,9 +12,25 @@ SOURCE = ["Date","Time","Sender_account","Receiver_account","Payment_type",
           "Payment_currency","Received_currency","Amount","Sender_bank_location","Receiver_bank_location"]
 
 
+class SourceMismatch(ValueError):
+    """A selected alert cannot be reconciled to its source row."""
+
+
+def spark_amount(raw):
+    # Match behavior.prepare's DECIMAL(24,8), without converting through float.
+    value = Decimal(raw).quantize(Decimal("0.00000001"), rounding=ROUND_HALF_UP)
+    if not value.is_finite() or value <= 0 or value >= Decimal("1e16"):
+        raise ValueError("Amount outside eligible Spark decimal range")
+    return value
+
+
 def scan(path, rows, chunksize=100000, track_end=False):
     last = pd.Timestamp.min
     accounts = set(rows.sender_account) | set(rows.receiver_account)
+    targets = {}
+    for tid in rows.transaction_id:
+        if len(tid)==18 and tid[2:8]=="000001" and tid[8:].isdigit():
+            targets.setdefault(tid[:2],set()).add(int(tid[8:]))
     counts, lookup, parts = Counter(), mapping(), []
     with pd.read_csv(path,usecols=SOURCE,dtype=str,keep_default_na=False,chunksize=chunksize) as chunks:
         for chunk in chunks:
@@ -25,6 +41,13 @@ def scan(path, rows, chunksize=100000, track_end=False):
             kinds = chunk.Payment_type
             codes = kinds.map({k:lookup.get(normalize(k),"UN") for k in kinds.unique()})
             keep = chunk.Sender_account.isin(accounts) | chunk.Receiver_account.isin(accounts)
+            totals = codes.value_counts().to_dict()
+            # Include anchors even when both account fields disagree.
+            for code,positions in targets.items():
+                offsets = [n-counts[code]-1 for n in positions
+                           if counts[code]<n<=counts[code]+totals.get(code,0)]
+                if offsets:
+                    keep.loc[codes.index[codes==code][offsets]] = True
             if keep.any():
                 sub = chunk.loc[keep].copy()
                 sub["product_code"] = codes[keep]
@@ -32,14 +55,14 @@ def scan(path, rows, chunksize=100000, track_end=False):
                 sub["transaction_id"] = [f"{c}000001{counts[c]+n:010d}"
                                          for c,n in zip(codes[keep],seq)]
                 parts.append(sub)
-            counts.update(codes.value_counts().to_dict())
+            counts.update(totals)
     if not parts:
         raise ValueError("No matching accounts in source")
     data = pd.concat(parts,ignore_index=True)
     data["event_time"] = pd.to_datetime(data.Date.str.strip()+" "+data.Time.str.strip(),
                                         format="%Y-%m-%d %H:%M:%S")
     data["payment_ccy"] = data.Payment_currency.str.strip().str.upper()
-    data["amount"] = data.Amount.map(Decimal)
+    data["amount"] = data.Amount.map(spark_amount)
     data.attrs["last"] = last
     return data.sort_values(["event_time","transaction_id"])
 
@@ -50,8 +73,13 @@ def history(data, r):
             "amount","Received_currency","Sender_bank_location","Receiver_bank_location"]
     expected = [r.event_time,r.sender_account,r.receiver_account,r.product_code,r.payment_ccy,
                 Decimal(str(r.amount_value)),r.received_currency,r.origin,r.destination]
-    if len(match)!=1 or match.iloc[0][keys].tolist()!=expected:
-        raise ValueError(f"Source mismatch for {r.transaction_id}. Check batch and CSV order.")
+    if len(match)!=1:
+        raise SourceMismatch(f"{r.transaction_id}: expected one source record, found {len(match)}")
+    actual = match.iloc[0]
+    fields = [k for k,v in zip(keys,expected)
+              if pd.isna(actual[k]) or pd.isna(v) or actual[k]!=v]
+    if fields:
+        raise SourceMismatch(f"{r.transaction_id}: mismatched fields {', '.join(fields)}")
     related = data.Sender_account.isin([r.sender_account,r.receiver_account]) | (
         data.Receiver_account.isin([r.sender_account,r.receiver_account]))
     return data[related & (data.event_time<r.event_time) &

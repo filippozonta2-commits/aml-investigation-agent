@@ -43,11 +43,17 @@ def batch(folder,source=None,n=100,seed=42):
     if source is None:
         return out
     data = e.scan(source,selected,track_end=True)
+    checks = []
     for i,r in selected.iterrows():
+        try:
+            prior = e.history(data,r)
+        except e.SourceMismatch as exc:
+            checks.append((i+1,r.alert_id,"blocked",str(exc)))
+            continue
+        checks.append((i+1,r.alert_id,"matched",""))
         dest = out/f"item-{i+1:03}"
         dest.mkdir()
         one = selected.iloc[[i]].set_index("alert_id")
-        prior = e.history(data,r)
         prior.insert(0,"alert_id",r.alert_id)
         notes,later = followup(data,one,24,data.attrs["last"])
         export(one.reset_index()[FIELDS],dest/"evidence.csv")
@@ -55,7 +61,13 @@ def batch(folder,source=None,n=100,seed=42):
         export(later,dest/"followup.csv")
         (dest/"followup.txt").write_text(notes,encoding="utf-8")
         run(dest,later=24,v3=True)
-    print("Completed offline reviews",len(selected),out)
+    report = pd.DataFrame(checks,columns=["item","alert_id","status","reason"])
+    export(report,out/"reconciliation.csv")
+    blocked = report[report.status=="blocked"]
+    print("Offline reviews",len(report)-len(blocked),"of",len(report),out)
+    if not blocked.empty:
+        print(blocked.reason.value_counts().head(10).to_string())
+        raise SystemExit(f"Incomplete batch. See {out/'reconciliation.csv'}")
     return out
 
 

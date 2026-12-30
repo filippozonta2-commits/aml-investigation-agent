@@ -60,3 +60,26 @@ class Evidence(unittest.TestCase):
         self.assertIn("2/3 (66.7%)",lines[2])
         self.assertIn("GBP 30.000000, USD 3.000000",lines[2])
         self.assertIn("records 2 | distinct opposite IDs 2 | transfer counterparties 1",lines[3])
+
+    def test_decimal_boundary(self):
+        self.assertEqual(e.spark_amount("45.12000000000001"),Decimal("45.12"))
+        self.assertEqual(e.spark_amount("45.120000005"),Decimal("45.12000001"))
+        self.assertNotEqual(e.spark_amount("45.12000001"),Decimal("45.12"))
+
+    def test_anchor_after_unrelated_chunk(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"source.csv"
+            record = ["2023-07-01","00:00:00","01","02","Debit card","GBP","GBP",
+                      "45.12000000000001","UK","UK"]
+            pd.DataFrame([record]*3,columns=e.SOURCE).to_csv(path,index=False)
+            r = pd.Series(dict(transaction_id="DC0000010000000003",event_time=pd.Timestamp("2023-07-01"),
+                        sender_account="X",receiver_account="Y",product_code="DC",payment_ccy="GBP",
+                        amount_value=Decimal("45.12"),received_currency="GBP",origin="UK",destination="UK"))
+            data = e.scan(path,r.to_frame().T,2)
+            with self.assertRaisesRegex(e.SourceMismatch,"Sender_account, Receiver_account"):
+                e.history(data,r)
+            r.sender_account,r.receiver_account="01","02"
+            self.assertTrue(e.history(data,r).empty)
+            r.amount_value=Decimal("45.13")
+            with self.assertRaisesRegex(e.SourceMismatch,"fields amount"):
+                e.history(data,r)
