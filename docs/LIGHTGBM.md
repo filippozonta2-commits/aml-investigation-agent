@@ -62,3 +62,11 @@ The full model also trains from November through March to score April and from N
 ### Country comparison with April cutoffs
 
 Use python -m aml.ml.robustness data/ml-full-RUN --group country for six expanding-window fits. Each design (full or no_country) sets two thresholds on April predictions, maximizing F2 and reaching 90% recall. fixed_april.csv applies those exact cutoffs to the same design in May and June. Models are refitted monthly using prior data, so this checks cutoff transfer across refits, not a frozen model. April is the selection period. The other point tables optimize separately each month. July and August remain excluded. The ZIP contains aggregates only.
+
+## Frozen out-of-time evaluation
+
+Run python -m aml.ml.holdout data/ml-full-RUN from the repository root. Requires the original full build, unchanged batch 1 CSVs in ../Data and requirements-boost.txt. Spark reconstructs histories twice, first through June and then through August. Keep space for temporary Spark shuffles and local Parquet. The frozen model uses the 68 No Country inputs, 200 capped rounds and April cutoffs from robustness-_wgws3kz/fixed_april.csv. External scores remain in the historical pipeline for V2 but are excluded from model inputs.
+
+Training spans November through June (7,237,377 rows). After model serialization, the second export includes July and August through the available August 23 data. Earlier test transactions can contribute to later histories. No refitting, score calibration or threshold search occurs on the holdout. High and High+Medium are nested, never sum them. Low means below the model cutoffs. V2 is independently computed. Results are transaction-level metrics on synthetic data.
+
+artifacts/frozen-ml-full-RUN contains model.txt, frozen.json, scores.parquet without labels, summary.csv and reports.zip with only the aggregate summary. If interrupted after frozen.json exists, repeat with --resume. Completed runs refuse to overwrite reports.zip. The manifest and model hashes check file consistency, not the underlying raw source contents.

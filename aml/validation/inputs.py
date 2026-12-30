@@ -7,12 +7,12 @@ EXTRA = ["prior_incoming", "prior_deposit", "reverse_transfer", "same_amount_cou
          "outward_transfer", "destination_score", "destination_unmapped"]
 
 
-def recover(spark, source, tmp, cfg, v3=False):
+def recover(spark, source, tmp, cfg, v3=False, holdout=False):
     indexed = tmp / "indexed.csv"
     index_csv(source / "SAML-D.csv", indexed, 1)
     raw = spark.read.csv(str(indexed), header=True, escape='"', mode="FAILFAST")
     clean = behavior.prepare(raw.withColumn("needs_review", F.lit(False))).where(
-        "event_time < '2023-07-01'").select(
+        "event_time < '2023-09-01'" if holdout else "event_time < '2023-07-01'").select(
         "transaction_id", "event_time", "product_code", "Receiver_bank_location",
         "Sender_account", "Receiver_account", "payment_ccy", "amount_value")
     dim = geography.dimension(spark.read.csv(str(source / "country_risk.csv"), header=True))
