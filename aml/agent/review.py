@@ -95,14 +95,16 @@ def run(folder,provider="offline",model=None,budget=None,rates=None,later=None,n
         db.execute("CREATE TABLE IF NOT EXISTS runs(at_utc TEXT,alert TEXT,planner TEXT,tools TEXT,focus TEXT,output TEXT)")
         db.execute("INSERT INTO runs VALUES(CURRENT_TIMESTAMP,?,?,?,?,?)",
                    (r.alert_id,label,json.dumps(list(facts)),focus,out.name))
+    reason = None
     status = "not requested"
     if narrative:
-        from aml.agent.narrative import generate
+        from aml.agent.narrative import generate, NarrativeError
         try:
             report = generate(chooser,summary,facts,focus,missing)
-        except (ValueError,KeyError,TypeError,IndexError,OSError):
+        except (ValueError,KeyError,TypeError,IndexError,OSError) as exc:
             status = "withheld"
-            print("Narrative unavailable or unverified. Use the evidence brief.")
+            reason = str(exc) if isinstance(exc,NarrativeError) else "unexpected "+type(exc).__name__
+            print("Narrative withheld:",reason,"| Use the evidence brief.")
         else:
             status = "model checked"
             (out/"narrative.txt").write_text(report,encoding="utf-8")
@@ -112,7 +114,7 @@ def run(folder,provider="offline",model=None,budget=None,rates=None,later=None,n
     metrics = dict(provider=provider,model=model,seconds=round(time.monotonic()-start,3),
                    selected=selected,added_by_policy=[k for k in facts if k not in selected],
                    skipped=missing,tool_coverage=len(facts)/len(readers),narrative=status,
-                   usage=usage,estimated_usd=cost)
+                   narrative_reason=reason,usage=usage,estimated_usd=cost)
     (out/"metrics.json").write_text(json.dumps(metrics,indent=2),encoding="utf-8")
     if cost is not None:
         print(f"Estimated cost of recorded responses USD {cost:.6f}")

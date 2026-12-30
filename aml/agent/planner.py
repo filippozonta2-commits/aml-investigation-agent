@@ -111,6 +111,8 @@ class Chat:
             if self.remote and all(isinstance(v,int) for v in entry.values()):
                 entry["estimated_usd"] = sum(n*rate for n,rate in zip(entry.values(),self.rates))/1e6
             self.usage.append(entry)
+            if result["choices"][0].get("finish_reason")=="length":
+                raise ValueError("Completion truncated")
             calls = result["choices"][0]["message"].get("tool_calls") or []
         finally:
             conn.close()

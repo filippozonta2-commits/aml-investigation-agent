@@ -42,3 +42,23 @@ class Narrative(unittest.TestCase):
         chat = Chat("openai","mock",1,[.4,1.6])
         chat({}, {}, [])
         self.assertAlmostEqual(chat.usage[0]["estimated_usd"],.00056)
+
+    def test_redacted_diagnostic(self):
+        self.chat.request.side_effect = ValueError("Provider HTTP 403. private material")
+        with self.assertRaisesRegex(ValueError,"^generation / HTTP 403$"):
+            self.render()
+
+    def test_verification_budget(self):
+        self.chat.request.side_effect = [("submit",self.draft),ValueError("Estimated spend limit reached")]
+        with self.assertRaisesRegex(ValueError,"verification / budget"):
+            self.render()
+
+    def test_verdict_requires_boolean(self):
+        self.chat.request.side_effect = [("submit",self.draft),("verify",{"accept":1})]
+        with self.assertRaisesRegex(ValueError,"invalid verdict"):
+            self.render()
+
+    def test_reference_reason(self):
+        self.draft["risk"]["refs"] = ["missing"]
+        with self.assertRaisesRegex(ValueError,"risk / missing"):
+            self.render()
