@@ -63,3 +63,5 @@ For this research exercise we assume annual publication on January 1 and constan
 [Manage cases and export review history](docs/ALERTS.md#human-case-review)
 
 [Generate a read-only investigation draft](docs/ALERTS.md#investigation-draft)
+
+[Run the investigation planner offline or with tool calling](docs/AGENT.md)
