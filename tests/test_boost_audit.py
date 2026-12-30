@@ -5,6 +5,22 @@ import numpy as np
 
 
 class AuditTest(unittest.TestCase):
+    def test_cash_without_observations(self):
+        import warnings
+        try:
+            import lightgbm
+        except ImportError:
+            self.skipTest("optional LightGBM")
+        import pandas as pd
+        from aml.ml.boost_audit import cash_stats
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            for rows in ([], [float("nan")]):
+                self.assertEqual(cash_stats(pd.Series(rows, dtype=float)),
+                                 dict(median=None, mean=None))
+            self.assertEqual(cash_stats(pd.Series([0., float("nan"), 4.])),
+                             dict(median=2., mean=2.))
+
     def test_saved_categories(self):
         try:
             import lightgbm

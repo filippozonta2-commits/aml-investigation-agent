@@ -14,6 +14,13 @@ from aml.ml.transaction_inputs import feature_sets
 from aml.ml.boost import ROOT, matrix, prepare
 
 
+def cash_stats(values):
+    observed = values.dropna()
+    if observed.empty:
+        return dict(median=None, mean=None)
+    return dict(median=observed.median(), mean=observed.mean())
+
+
 def analyze(model, x, y, kinds, cw, saved, ap, out):
     score = model.predict(x, num_threads=2)
     order = np.argsort(-score)
@@ -84,7 +91,7 @@ def analyze(model, x, y, kinds, cw, saved, ap, out):
             mask = cw & ~pos if key == "CW_negative" else groups[key]
             v = pd.Series(col[mask])
             profiles.append(dict(feature=name,group=key,rows=len(v),missing=v.isna().sum(),
-                                 median=v.median(),mean=v.mean()))
+                                 **cash_stats(v)))
     pd.DataFrame(profiles).to_csv(out/"cash.csv",index=False)
     (out/"summary.json").write_text(json.dumps(summary,indent=2,allow_nan=False))
     print(summary)
