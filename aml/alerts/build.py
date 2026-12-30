@@ -12,6 +12,7 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
+from aml.alerts.export import safe
 from aml.ml.holdout import ROOT, COLS, HIGH, MEDIUM, SIZES, digest, encode
 from aml.ml.transaction_inputs import BEHAVIOR
 
@@ -91,13 +92,6 @@ def assemble(alerts,evidence,model,lock):
     drivers = pd.DataFrame(shap[:,:-1],columns=COLS)
     drivers.insert(0,"alert_id",fact.alert_id)
     return fact.sort_values(["score",ID],ascending=[False,True]),drivers
-
-
-def safe(value):
-    if isinstance(value,str) and (value.startswith(("\t","\r","\n")) or
-                                  value.lstrip().startswith(("=","+","-","@"))):
-        return "'"+value
-    return value
 
 
 def run(folder):

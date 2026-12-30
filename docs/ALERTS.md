@@ -15,3 +15,28 @@ Under artifacts/frozen-ml-full-pkd3t_le/alerts/ find
 - reports.zip with aggregate counts by priority and product. rule_hits counts alerts matching at least one scenario. Share only this archive for review.
 
 The queue excludes ground truth. Priority guides human review and implies no finding of misconduct.
+
+## Human case review
+
+Run in the same virtual environment. Initialization prints counts and the ten highest-scoring open alerts. Repeating it with the same Parquet file preserves existing cases.
+
+```sh
+Q=artifacts/frozen-ml-full-pkd3t_le/alerts
+python -m aml.alerts.cases "$Q" init
+python -m aml.alerts.cases "$Q" list
+python -m aml.alerts.cases "$Q" export
+```
+
+The analyst chooses which alerts belong together after inspecting fact_alert. Replace the example IDs, reasons and case number below with actual findings. Opening assigns ownership to the actor. Each alert can belong to one case. A conflict cancels the whole group.
+
+```sh
+python -m aml.alerts.cases "$Q" open ALT-AC001 ALT-AC002 --actor Filippo --reason "Linked transfers under review"
+python -m aml.alerts.cases "$Q" note 1 --actor Filippo --reason "Compared transaction evidence"
+python -m aml.alerts.cases "$Q" escalate 1 --actor Filippo --reason "Request second review"
+python -m aml.alerts.cases "$Q" assign 1 --actor Filippo --owner Reviewer --reason "Hand over evidence"
+python -m aml.alerts.cases "$Q" close 1 --actor Reviewer --reason "Document the actual outcome here"
+```
+
+Only the named owner may update an active case. Closure is final in this prototype. Escalation records a local status without sending anything. Actor names are self-declared. This local SQLite prototype has no authentication or tamper-proof logging.
+
+Keep cases.sqlite private and backed up. Export refreshes queue.csv and events.csv in the same directory. Join by case_id for review history and by alert_id for original evidence. The original Parquet and fact_alert.csv remain unchanged.
