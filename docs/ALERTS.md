@@ -70,3 +70,13 @@ Add --alert with a selected ID or --case with an existing case number. Use the o
 The private history.csv contains up to 90 days of prior records touching either endpoint, keyed by alert_id. One transaction can appear for multiple alerts. Same-second and later activity are excluded separately for each alert. The 7/90-day pair features count non-cash transfers between different accounts. The 30-day feature counts all directed pair records. The draft groups their signed SHAP contributions.
 
 The benchmark uses the sender's median over 90 days in the same product and payment currency. Check sample size before interpreting ratios. For transfers, the draft lists up to three recent inbound references within 24 hours matching the payment currency on receipt. This is a one-hop timing check. No funding attribution or automated disposition is made.
+
+### Bidirectional profiles and optional retrospective review
+
+With --history, the draft includes 90-day profiles for both endpoints in both roles. Counts and payment totals include cash and self entries as recorded. Never add the two roles to estimate balances. Incoming amounts are denominated in payment currency and may differ from credited amounts. Concentration measures the most frequent counterparty's share of non-cash, non-self transfers by count. Samples below five comparable payments receive a descriptive caution, a heuristic unrelated to scoring.
+
+```sh
+python -m aml.agent.investigate "$Q" --alert ALT-AC0000010001682739 --history ../Data/SAML-D.csv --followup-hours 24
+```
+
+Optional windows of 24, 72 or 168 hours begin strictly after each alert and include the end timestamp. Only followup.txt and followup.csv report subsequent activity. The source maximum timestamp flags truncated windows but cannot establish complete coverage. These files never enter scoring, SHAP or the initial draft. Keep all row-level exports private.

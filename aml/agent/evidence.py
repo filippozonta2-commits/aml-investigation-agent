@@ -5,17 +5,23 @@ from statistics import median
 
 import pandas as pd
 
+from aml.agent.profiles import prior_review, followup
 from aml.products import mapping, normalize
 
 SOURCE = ["Date","Time","Sender_account","Receiver_account","Payment_type",
           "Payment_currency","Received_currency","Amount","Sender_bank_location","Receiver_bank_location"]
 
 
-def scan(path, rows, chunksize=100000):
+def scan(path, rows, chunksize=100000, track_end=False):
+    last = pd.Timestamp.min
     accounts = set(rows.sender_account) | set(rows.receiver_account)
     counts, lookup, parts = Counter(), mapping(), []
     with pd.read_csv(path,usecols=SOURCE,dtype=str,keep_default_na=False,chunksize=chunksize) as chunks:
         for chunk in chunks:
+            if track_end:
+                day = chunk.Date.max()
+                clock = chunk.loc[chunk.Date==day,"Time"].max()
+                last = max(last,pd.Timestamp(day+" "+clock))
             kinds = chunk.Payment_type
             codes = kinds.map({k:lookup.get(normalize(k),"UN") for k in kinds.unique()})
             keep = chunk.Sender_account.isin(accounts) | chunk.Receiver_account.isin(accounts)
@@ -34,6 +40,7 @@ def scan(path, rows, chunksize=100000):
                                         format="%Y-%m-%d %H:%M:%S")
     data["payment_ccy"] = data.Payment_currency.str.strip().str.upper()
     data["amount"] = data.Amount.map(Decimal)
+    data.attrs["last"] = last
     return data.sort_values(["event_time","transaction_id"])
 
 
@@ -99,17 +106,19 @@ def risk(r, contributions):
     if set(pair).issubset(contributions.index):
         lines.append(f"Overlapping pair counts contribute {contributions[pair].sum():+.4f} "
                      "log-odds in total. Treat as one relationship signal.")
-    if r.origin==r.destination and r.received_currency.strip().upper()==r.payment_ccy:
-        lines.append("Same bank country and currency on both sides. Payment purpose remains unknown.")
     return lines
 
 
-def collect(path, rows, values):
-    data = scan(path,rows)
+def collect(path, rows, values, hours=0):
+    data = scan(path,rows,track_end=bool(hours))
     context, ledgers = {}, []
     for key,r in rows.iterrows():
         prior = history(data,r)
         context[key] = counterparties(prior,r)+[amounts(prior,r),flows(prior,r)]+risk(r,values.loc[key])
+        context[key].extend(prior_review(prior,r))
         prior.insert(0,"alert_id",key)
         ledgers.append(prior)
-    return context,pd.concat(ledgers,ignore_index=True)
+    result = context,pd.concat(ledgers,ignore_index=True)
+    if hours:
+        return (*result,followup(data,rows,hours,data.attrs["last"]))
+    return result

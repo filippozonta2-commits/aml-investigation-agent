@@ -36,9 +36,27 @@ class Evidence(unittest.TestCase):
             with self.assertRaises(ValueError):
                 e.history(data,rows.assign(amount_value=99).iloc[0])
             context,ledger = e.collect(path,rows,values)
+            enriched,before,(notes,after) = e.collect(path,rows,values,24)
+            self.assertEqual(context,enriched)
+            pd.testing.assert_frame_equal(ledger,before)
+            self.assertEqual(after.transaction_id.tolist(),["AC0000010000000007"])
+            self.assertNotIn("Partial window",notes)
+            _,_,(partial,_) = e.collect(path,rows,values,72)
+            self.assertIn("Partial window",partial)
             report = draft("Preview",rows,values,context)
             for item in ["pair_90d=0","10.00x","payment currency = 1","First observed pair","+6.0000"]:
                 self.assertIn(item,report)
             self.assertNotIn("cash deposit",report)
             self.assertEqual(len(ledger),3)
             self.assertIn("No prior",e.amounts(prior.iloc[:0],rows.iloc[0]))
+
+    def test_profiles(self):
+        from aml.agent.profiles import profile
+        frame = pd.DataFrame(dict(Sender_account=["B","B","B","A","C"],
+            Receiver_account=["C","C","D","B","B"],product_code=["AC","AC","CC","CD","AC"],
+            payment_ccy=["GBP","GBP","USD","GBP","USD"],amount=[10,20,3,4,5]))
+        alert = pd.Series(dict(sender_account="A",receiver_account="B"))
+        lines = profile(frame,alert)
+        self.assertIn("2/3 (66.7%)",lines[2])
+        self.assertIn("GBP 30.000000, USD 3.000000",lines[2])
+        self.assertIn("records 2 | distinct opposite IDs 2 | transfer counterparties 1",lines[3])

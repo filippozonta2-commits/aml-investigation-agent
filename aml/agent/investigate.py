@@ -130,13 +130,15 @@ def prepare_queue(folder, prepare=False):
     build(data)
 
 
-def run(folder, case=None, alert=None, history=None):
+def run(folder, case=None, alert=None, history=None, followup_hours=0):
+    if followup_hours and (not history or followup_hours not in (24,72,168)):
+        raise ValueError('Follow-up requires history and a supported window')
     title,rows = select(folder,case,alert)
     values = explain(folder,rows)
     context = None
     if history:
         from aml.agent.evidence import collect
-        context,ledger = collect(history,rows,values)
+        context,ledger,*extra = collect(history,rows,values,followup_hours)
     report = draft(title,rows,values,context)
     out = Path(mkdtemp(prefix="investigation-",dir=folder))
     (out/"draft.txt").write_text(report,encoding="utf-8")
@@ -145,6 +147,11 @@ def run(folder, case=None, alert=None, history=None):
     if context:
         ledger.apply(lambda c:c.map(safe)).to_csv(out/"history.csv",index=False,
                                                   encoding="utf-8-sig",quoting=csv.QUOTE_ALL)
+    if followup_hours:
+        notes,later = extra[0]
+        (out/"followup.txt").write_text(notes,encoding="utf-8")
+        later.apply(lambda c:c.map(safe)).to_csv(out/"followup.csv",index=False,
+                                                 encoding="utf-8-sig",quoting=csv.QUOTE_ALL)
     print(title,len(rows),"alerts")
     print("Draft and evidence",out)
     return out
@@ -158,11 +165,14 @@ if __name__ == "__main__":
     choice.add_argument("--alert")
     parser.add_argument("--prepare",action="store_true",help="Build a missing queue from frozen scores")
     parser.add_argument("--history",type=Path,help="Original batch 1 SAML-D.csv")
+    parser.add_argument("--followup-hours",type=int,choices=[24,72,168],default=0)
     args = parser.parse_args()
+    if args.followup_hours and not args.history:
+        parser.error("--followup-hours requires --history")
     try:
         prepare_queue(args.folder,args.prepare)
         if args.case is not None and not (args.folder/"cases.sqlite").is_file():
             parser.error("Initialize cases and open a case first")
     except (ValueError,FileNotFoundError) as exc:
         parser.error(str(exc))
-    run(args.folder,args.case,args.alert,args.history)
+    run(args.folder,args.case,args.alert,args.history,args.followup_hours)
