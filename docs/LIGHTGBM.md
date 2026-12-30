@@ -15,3 +15,11 @@ A uses 41 behavioral and transaction inputs plus seven upstream inputs. B uses 2
 Each artifacts/boost-* folder holds native models, ordered columns, category levels, AP, a compressed PR curve and policy tables. The ZIP includes only JSON and summary CSVs. Thresholds include all ties. Recall policies choose the highest cutoff reaching the target. Budget policies use the largest feasible whole score groups (10 per mille equals 1%). An empty selection has blank threshold and precision. Typology columns give recall under each global policy. Costs are hypothetical FP + k times FN for k in 10, 50, 100. Equal losses favor fewer alerts.
 
 June informed rule design and threshold selection. Compare actual precision and workload at 90% recall, then freeze the chosen model and cutoff before independent evaluation. Reaching the same recall in future months is not guaranteed.
+
+## June replay
+
+Run python -m aml.ml.boost_audit data/ml-full-RUN artifacts/boost-RUN using the original folders, with their respective suffixes. Reuses the Spark export (including training category checks) and scores only June. Keep the original A.txt, A.json and A_points.csv together. No model fitting occurs.
+
+The aggregate ZIP reports calibration by score band, Brier score, ties, and gain and TreeSHAP contributions in raw margin units on up to 2,000 rows per group (seed 42). Signed values are group means. Cash TP and FN use the Cash_Withdrawal label at the stored best F2 cutoff. CW negatives are all negative examples of product CW. The audit checks feature order, category maps, populations, AP, selected operating points and contribution sums. These checks cannot rule out leakage, generator artifacts or temporal drift.
+
+Historical windows in behavior.py and features_v2.py exclude simultaneous events. Monetary references use the preceding UTC day. Confirm availability of current transaction fields at the intended scoring time. The static annual country risk assumption still applies.
