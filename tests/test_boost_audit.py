@@ -5,6 +5,20 @@ import numpy as np
 
 
 class AuditTest(unittest.TestCase):
+    def test_saved_categories(self):
+        try:
+            import lightgbm
+        except ImportError:
+            self.skipTest("optional LightGBM")
+        from aml.ml.boost_audit import check_metadata
+        info = dict(cats={"product_code": ["AC", "CW"]}, train=[20, 2], validation=[10, 1])
+        meta = dict(categories=info["cats"], train=[20, 2], validation=[10, 1])
+        check_metadata(info, meta)
+        for change in (dict(categories={"product_code": ["CW", "AC"]}),
+                       dict(validation=[10, 2]), dict(categories=None)):
+            with self.assertRaises(ValueError):
+                check_metadata(info, {**meta, **change})
+
     def test_replay(self):
         try:
             import lightgbm as lgb

@@ -71,6 +71,12 @@ def analyze(model, x, y, kinds, cw, saved, ap, out):
     print(summary)
 
 
+def check_metadata(info, meta):
+    if (not info.get("cats") or info["cats"] != meta.get("categories")
+            or any(info[k] != meta.get(k) for k in ("train", "validation"))):
+        raise ValueError("Category or population drift")
+
+
 def run(folder, source, run_dir):
     meta = json.loads((run_dir/"A.json").read_text())
     if meta["features"] != feature_sets()["A"]:
@@ -83,8 +89,8 @@ def run(folder, source, run_dir):
         prepare(folder.resolve(),source.resolve(),tmp)
         info = json.loads((tmp/"info.json").read_text())
         cols = info["sets"]["A"]
-        if (cols != meta["features"] or cols != model.feature_name()
-                or any(info[k] != meta[k] for k in ("cats","train","validation"))):
+        check_metadata(info, meta)
+        if cols != meta["features"] or cols != model.feature_name():
             raise ValueError("Feature, category or population drift")
         x,y,kinds = matrix(tmp,"validation",cols,info)
         cw = x[:,cols.index("product_code")] == info["cats"]["product_code"].index("CW")
