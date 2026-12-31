@@ -1,6 +1,6 @@
 # AML Investigation Agent
 
-Local PySpark research on synthetic SAML-D transactions. Compare two rule engines on the same transactions and prepare chronological datasets for model experiments. The investigation agent and dashboard are planned.
+Local PySpark research on synthetic SAML-D transactions. Compare two rule engines on the same transactions and prepare chronological datasets for model experiments. The investigation agent supports analyst review. [Databricks landing](databricks/README.md) starts the cloud port.
 
 ## Current model
 
